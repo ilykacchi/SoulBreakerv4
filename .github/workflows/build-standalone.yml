@@ -1,0 +1,146 @@
+name: Build Standalone Apps (Windows, Linux, Android)
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    name: Windows (.exe)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install web dependencies & build
+        run: |
+          npm install
+          npm run build
+
+      - name: Stage clean game bundle for Electron
+        shell: bash
+        run: |
+          rm -rf packaging/electron/app
+          mkdir -p packaging/electron/app
+          cp dist/index.html packaging/electron/app/index.html
+          [ -f dist/favicon.ico ] && cp dist/favicon.ico packaging/electron/app/favicon.ico || true
+          cp -r dist/assets packaging/electron/app/assets
+          rm -rf packaging/electron/app/assets/aistudio
+
+      - name: Build Windows portable .exe
+        working-directory: packaging/electron
+        run: |
+          npm install
+          npm run build:win
+
+      - name: Upload Windows .exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOUL-BREAKER-Windows-exe
+          path: packaging/electron/dist-desktop/SOUL-BREAKER-Windows-x64.exe
+
+  build-linux:
+    name: Linux (.AppImage)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install web dependencies & build
+        run: |
+          npm install
+          npm run build
+
+      - name: Stage clean game bundle for Electron
+        run: |
+          rm -rf packaging/electron/app
+          mkdir -p packaging/electron/app
+          cp dist/index.html packaging/electron/app/index.html
+          [ -f dist/favicon.ico ] && cp dist/favicon.ico packaging/electron/app/favicon.ico || true
+          cp -r dist/assets packaging/electron/app/assets
+          rm -rf packaging/electron/app/assets/aistudio
+
+      - name: Build Linux AppImage
+        working-directory: packaging/electron
+        run: |
+          npm install
+          npm run build:linux
+
+      - name: Upload Linux AppImage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOUL-BREAKER-Linux-AppImage
+          path: packaging/electron/dist-desktop/SOUL-BREAKER-Linux-x64.AppImage
+
+  build-android:
+    name: Android (.apk)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install web dependencies & build
+        run: |
+          npm install
+          npm run build
+
+      - name: Stage clean game bundle for Android
+        run: |
+          rm -rf packaging/www-mobile
+          mkdir -p packaging/www-mobile
+          cp dist/index.html packaging/www-mobile/index.html
+          [ -f dist/favicon.ico ] && cp dist/favicon.ico packaging/www-mobile/favicon.ico || true
+          cp -r dist/assets packaging/www-mobile/assets
+          rm -rf packaging/www-mobile/assets/aistudio
+
+      - name: Generate Android project via Capacitor
+        run: |
+          npm install --no-save @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7
+          rm -rf android
+          npx cap add android
+          npx cap sync android
+
+      - name: Apply SOUL BREAKER icon
+        run: |
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for dir in android/app/src/main/res/mipmap-*; do
+            [ -d "$dir" ] && cp packaging/icon.png "$dir/ic_launcher.png" && cp packaging/icon.png "$dir/ic_launcher_round.png"
+          done
+
+      - name: Build Android APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Rename Android APK
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk SOUL-BREAKER-Android.apk
+
+      - name: Upload Android .apk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOUL-BREAKER-Android-apk
+          path: SOUL-BREAKER-Android.apk

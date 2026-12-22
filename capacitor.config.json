@@ -1,0 +1,11 @@
+{
+  "appId": "com.deadchannelstudio.soulbreaker",
+  "appName": "SOUL BREAKER",
+  "webDir": "packaging/www-mobile",
+  "backgroundColor": "#000000",
+  "android": {
+    "backgroundColor": "#000000",
+    "captureInput": true,
+    "allowMixedContent": false
+  }
+}

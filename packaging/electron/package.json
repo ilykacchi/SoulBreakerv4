@@ -1,0 +1,48 @@
+{
+  "name": "soul-breaker-desktop",
+  "version": "1.0.0",
+  "description": "SOUL BREAKER — retro arcade bullet-hell space shooter by Dead Channel Studio",
+  "author": "Dead Channel Studio",
+  "main": "main.cjs",
+  "scripts": {
+    "build:win": "electron-builder --win portable --x64",
+    "build:linux": "electron-builder --linux AppImage --x64"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.deadchannelstudio.soulbreaker",
+    "productName": "SOUL BREAKER",
+    "directories": {
+      "output": "dist-desktop"
+    },
+    "files": [
+      "main.cjs",
+      "icon.png",
+      "app/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "icon.png",
+      "artifactName": "SOUL-BREAKER-Windows-x64.exe"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": ["x64"]
+        }
+      ],
+      "category": "Game",
+      "icon": "icon.png",
+      "artifactName": "SOUL-BREAKER-Linux-x64.AppImage"
+    }
+  }
+}

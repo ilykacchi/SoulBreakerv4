@@ -1,0 +1,226 @@
+{
+  "entities": {
+    "PlayerSave": {
+      "title": "PlayerSave",
+      "description": "Private cloud save profile for an authenticated pilot (no PII stored).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this save document.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "callsign": {
+          "type": "string",
+          "description": "Pilot arcade callsign displayed on leaderboards.",
+          "minLength": 3,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9_-]{3,16}$"
+        },
+        "coins": {
+          "type": "integer",
+          "description": "Current unspent credit balance."
+        },
+        "bestWave": {
+          "type": "integer",
+          "description": "Highest sector reached."
+        },
+        "highScore": {
+          "type": "integer",
+          "description": "Highest run score achieved."
+        },
+        "campaignsCleared": {
+          "type": "integer",
+          "description": "Total Sector 60 campaign victories completed."
+        },
+        "selectedSkin": {
+          "type": "string",
+          "description": "Currently equipped fighter ship ID.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "selectedSubWeapon": {
+          "type": "string",
+          "description": "Currently equipped auxiliary sub-weapon ID.",
+          "enum": ["pulse-pods", "homing-missiles", "rail-lance", "orbit-saws"],
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "unlockedSkins": {
+          "type": "array",
+          "description": "List of unlocked ship IDs."
+        },
+        "unlockedSubWeapons": {
+          "type": "array",
+          "description": "List of unlocked sub-weapon IDs."
+        },
+        "upgrades": {
+          "type": "object",
+          "description": "Permanent hub upgrade levels."
+        },
+        "settings": {
+          "type": "object",
+          "description": "Audio, visual, and control preferences."
+        },
+        "missions": {
+          "type": "object",
+          "description": "Daily mission counters and claim flags."
+        },
+        "weeklyReward": {
+          "type": "object",
+          "description": "7-day login calendar claim state."
+        },
+        "shipMastery": {
+          "type": "object",
+          "description": "Per-ship mastery XP totals."
+        },
+        "careerStats": {
+          "type": "object",
+          "description": "Aggregate career combat statistics."
+        },
+        "unlockedMedals": {
+          "type": "array",
+          "description": "Earned honor medal IDs."
+        },
+        "claimedMedals": {
+          "type": "array",
+          "description": "Claimed honor medal IDs."
+        },
+        "modeRecords": {
+          "type": "object",
+          "description": "Best score and wave per game mode."
+        },
+        "dailyRecord": {
+          "type": "object",
+          "description": "Best score and wave for the current UTC daily seeded run."
+        },
+        "skinCustomizations": {
+          "type": "object",
+          "description": "Per-ship palette theme, thruster style, and aura overrides."
+        },
+        "bestiary": {
+          "type": "object",
+          "description": "Encountered and defeated counts for enemy variants and bosses."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last save synchronization."
+        }
+      },
+      "required": [
+        "uid",
+        "callsign",
+        "coins",
+        "bestWave",
+        "highScore",
+        "campaignsCleared",
+        "selectedSkin",
+        "selectedSubWeapon",
+        "unlockedSkins",
+        "unlockedSubWeapons",
+        "upgrades",
+        "settings",
+        "missions",
+        "weeklyReward",
+        "shipMastery",
+        "careerStats",
+        "unlockedMedals",
+        "claimedMedals",
+        "modeRecords",
+        "dailyRecord",
+        "skinCustomizations",
+        "bestiary",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public arcade ranking record with zero PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the pilot.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "callsign": {
+          "type": "string",
+          "description": "Pilot arcade callsign.",
+          "minLength": 3,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9_-]{3,16}$"
+        },
+        "highScore": {
+          "type": "integer",
+          "description": "Best run score."
+        },
+        "bestWave": {
+          "type": "integer",
+          "description": "Highest sector reached."
+        },
+        "dailyDate": {
+          "type": "string",
+          "description": "UTC date key (YYYY-MM-DD) for daily seeded score.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "dailyScore": {
+          "type": "integer",
+          "description": "Best daily seeded run score for dailyDate."
+        },
+        "dailyWave": {
+          "type": "integer",
+          "description": "Highest daily seeded sector for dailyDate."
+        },
+        "campaignsCleared": {
+          "type": "integer",
+          "description": "Total Sector 60 campaign clears."
+        },
+        "skinId": {
+          "type": "string",
+          "description": "Signature equipped ship ID.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Must be true so leaderboard entries are intentionally public."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last leaderboard sync."
+        }
+      },
+      "required": [
+        "uid",
+        "callsign",
+        "highScore",
+        "bestWave",
+        "dailyDate",
+        "dailyScore",
+        "dailyWave",
+        "campaignsCleared",
+        "skinId",
+        "isPublic",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/players/{uid}": {
+      "schema": { "$ref": "#/entities/PlayerSave" },
+      "description": "Private per-pilot cloud save document (owner-only read/write, no list)."
+    },
+    "/leaderboardEntries/{uid}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public global arcade leaderboard document per pilot (zero PII)."
+    }
+  }
+}

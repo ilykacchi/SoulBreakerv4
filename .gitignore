@@ -1,0 +1,14 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+packaging/electron/app/
+packaging/electron/dist-desktop/
+packaging/electron/node_modules/
+packaging/www-mobile/
+android/
+*.apk

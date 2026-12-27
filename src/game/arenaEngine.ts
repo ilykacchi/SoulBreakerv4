@@ -1,4 +1,4 @@
-export const DEMO_MODE = true;
+export const DEMO_MODE = false;
 export const DEMO_STARTER_SHIP_ID = 'VANGUARD' as const;
 export const DEMO_STARTER_MODE = 'sector-run' as const;
 

@@ -299,10 +299,11 @@ export const SoulBreakerLogo: React.FC<SoulBreakerLogoProps> = ({
         const left = CORE_CENTER_X + Math.cos(ang) * 200 - sz / 2;
         const top = CORE_CENTER_Y + z3d * 36 - sz / 2;
 
-        el.style.width = `${sz}px`;
-        el.style.height = `${sz}px`;
-        el.style.left = `${left}px`;
-        el.style.top = `${top}px`;
+        el.style.width = '8px';
+        el.style.height = '8px';
+        el.style.left = '0px';
+        el.style.top = '0px';
+        el.style.transform = `translate3d(${left}px, ${top}px, 0) scale(${(sz / 8).toFixed(3)})`;
         el.style.zIndex = z3d > 0 ? '9' : '2';
         el.style.opacity = z3d > 0 ? '1' : '0.55';
       }

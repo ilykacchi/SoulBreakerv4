@@ -1,4 +1,4 @@
-name: Build Standalone Apps (Windows, Linux, Android)
+name: Build Standalone Apps (Windows, macOS, Linux, Android)
 
 on:
   push:
@@ -46,6 +46,52 @@ jobs:
         with:
           name: SOUL-BREAKER-Windows-exe
           path: packaging/electron/dist-desktop/SOUL-BREAKER-Windows-x64.exe
+
+  build-mac:
+    name: macOS (.dmg — Apple Silicon & Intel)
+    runs-on: macos-latest
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install web dependencies & build
+        run: |
+          npm install --legacy-peer-deps
+          npm run build
+
+      - name: Stage clean game bundle for Electron
+        run: |
+          rm -rf packaging/electron/app
+          mkdir -p packaging/electron/app
+          cp dist/index.html packaging/electron/app/index.html
+          [ -f dist/favicon.ico ] && cp dist/favicon.ico packaging/electron/app/favicon.ico || true
+          cp -r dist/assets packaging/electron/app/assets
+          rm -rf packaging/electron/app/assets/aistudio
+
+      - name: Build macOS .dmg apps (arm64 + x64)
+        working-directory: packaging/electron
+        run: |
+          npm install --legacy-peer-deps
+          npm run build:mac
+
+      - name: Upload macOS Apple Silicon .dmg artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOUL-BREAKER-Mac-arm64-dmg
+          path: packaging/electron/dist-desktop/SOUL-BREAKER-Mac-arm64.dmg
+
+      - name: Upload macOS Intel .dmg artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOUL-BREAKER-Mac-x64-dmg
+          path: packaging/electron/dist-desktop/SOUL-BREAKER-Mac-x64.dmg
 
   build-linux:
     name: Linux (.AppImage)

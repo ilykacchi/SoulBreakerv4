@@ -6,6 +6,11 @@ const path = require('node:path');
 const APP_DIR = path.join(__dirname, 'app');
 const PREFERRED_PORT = 43919;
 
+app.commandLine.appendSwitch('ignore-gpu-blocklist');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -31,7 +36,7 @@ function createStaticServer() {
     if (relPath === '/' || relPath === '') relPath = '/index.html';
 
     const resolved = path.normalize(path.join(APP_DIR, relPath));
-    if (!resolved.startsWith(APP_DIR)) {
+    if (resolved !== APP_DIR && !resolved.startsWith(APP_DIR + path.sep)) {
       res.writeHead(403);
       res.end('Forbidden');
       return;
@@ -43,9 +48,10 @@ function createStaticServer() {
     }
 
     const ext = path.extname(filePath).toLowerCase();
+    const isImmutableAsset = relPath.startsWith('/assets/');
     res.writeHead(200, {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-      'Cache-Control': 'no-cache',
+      'Cache-Control': isImmutableAsset ? 'public, max-age=31536000, immutable' : 'no-cache',
     });
     fs.createReadStream(filePath).pipe(res);
   });
@@ -62,12 +68,41 @@ function createStaticServer() {
   });
 }
 
+function setupAppMenu() {
+  if (process.platform === 'darwin') {
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate([
+        {
+          label: app.name,
+          submenu: [
+            { role: 'hide' },
+            { role: 'hideOthers' },
+            { role: 'unhide' },
+            { type: 'separator' },
+            { role: 'quit' },
+          ],
+        },
+        {
+          label: 'View',
+          submenu: [
+            { role: 'togglefullscreen' },
+            { role: 'minimize' },
+            { role: 'close' },
+          ],
+        },
+      ])
+    );
+  } else {
+    Menu.setApplicationMenu(null);
+  }
+}
+
 async function createMainWindow() {
   server = await createStaticServer();
   const address = server.address();
   const port = typeof address === 'object' && address ? address.port : PREFERRED_PORT;
 
-  Menu.setApplicationMenu(null);
+  setupAppMenu();
 
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -93,10 +128,11 @@ async function createMainWindow() {
   });
 
   mainWindow.webContents.on('before-input-event', (event, input) => {
-    if (
-      input.type === 'keyDown' &&
-      (input.key === 'F11' || (input.key === 'Enter' && input.alt))
-    ) {
+    const isWinLinuxFullscreen =
+      input.key === 'F11' || (input.key === 'Enter' && input.alt);
+    const isMacFullscreen =
+      process.platform === 'darwin' && input.meta && input.control && input.key.toLowerCase() === 'f';
+    if (input.type === 'keyDown' && (isWinLinuxFullscreen || isMacFullscreen)) {
       event.preventDefault();
       mainWindow.setFullScreen(!mainWindow.isFullScreen());
     }

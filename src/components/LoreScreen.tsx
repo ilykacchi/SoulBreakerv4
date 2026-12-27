@@ -50,22 +50,12 @@ export const LoreScreen: React.FC<LoreScreenProps> = ({ onComplete, onBack }) =>
   }, [onBack]);
 
   const playChapterCue = useCallback((step: number) => {
-    if (step === 0) {
-      soundEngine.tone(240, 140, 0.22, 'sine', 0.02);
-    } else if (step === 1) {
-      soundEngine.tone(340, 95, 0.25, 'triangle', 0.022);
-    } else if (step === 2) {
-      soundEngine.noise(0.08, 0.015, 900, 0.03);
-      soundEngine.tone(180, 110, 0.18, 'sawtooth', 0.018);
-    } else if (step === 3) {
-      soundEngine.tone(523.25, 783.99, 0.24, 'sine', 0.03);
-    } else if (step === 4) {
-      soundEngine.playDetermination();
-    }
+    soundEngine.playChapterCue(step);
   }, []);
 
   useEffect(() => {
     const t = window.setTimeout(() => setVeilVisible(false), 420);
+    soundEngine.startBgm('title');
     playChapterCue(0);
     return () => {
       window.clearTimeout(t);

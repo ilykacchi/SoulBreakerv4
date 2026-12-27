@@ -54,22 +54,23 @@ textarea,
 @keyframes soulHeartbeat {
   0%, 100% {
     transform: scale(1);
-    filter: drop-shadow(0 0 6px rgba(56, 232, 255, 0.45));
+    opacity: 0.92;
   }
   14% {
     transform: scale(1.12);
-    filter: drop-shadow(0 0 14px rgba(56, 232, 255, 0.85));
+    opacity: 1;
   }
   26% {
     transform: scale(1.02);
-    filter: drop-shadow(0 0 7px rgba(56, 232, 255, 0.5));
+    opacity: 0.94;
   }
   38% {
     transform: scale(1.08);
-    filter: drop-shadow(0 0 12px rgba(56, 232, 255, 0.75));
+    opacity: 1;
   }
   55% {
     transform: scale(1);
+    opacity: 0.92;
   }
 }
 
@@ -134,12 +135,10 @@ textarea,
 
 @keyframes controlGlowWave {
   0%, 100% {
-    opacity: 0.45;
-    filter: drop-shadow(0 0 2px rgba(56, 232, 255, 0.18));
+    opacity: 0.48;
   }
   50% {
     opacity: 1;
-    filter: drop-shadow(0 0 9px rgba(56, 232, 255, 0.95)) drop-shadow(0 0 18px rgba(56, 232, 255, 0.55));
   }
 }
 
@@ -246,21 +245,23 @@ textarea,
   content: " ";
   display: block;
   position: absolute;
-  top: 0; left: 0; bottom: 0; right: 0;
+  inset: 0;
   background: radial-gradient(circle at center, transparent 62%, rgba(2, 4, 10, 0.82) 94%, rgba(0, 0, 0, 0.96) 100%);
   pointer-events: none;
   z-index: 40;
+  transform: translateZ(0);
 }
 .crt-curved-vignette::after {
   content: " ";
   display: block;
   position: absolute;
-  top: 0; left: 0; bottom: 0; right: 0;
-  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.3) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+  inset: 0;
+  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.28) 50%);
   z-index: 41;
-  background-size: 100% 3px, 6px 100%;
+  background-size: 100% 3px;
   pointer-events: none;
-  opacity: 0.65;
+  opacity: 0.55;
+  transform: translateZ(0);
 }
 
 @keyframes hologramScanWave {
@@ -353,5 +354,3 @@ textarea,
     transparent 100%
   );
 }
-
-

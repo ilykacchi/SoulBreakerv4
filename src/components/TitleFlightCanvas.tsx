@@ -172,11 +172,9 @@ export const TitleFlightCanvas: React.FC<TitleFlightCanvasProps> = ({
     const equippedFx = getSkinFx(equippedSkin);
 
     const resize = () => {
-      const compact = window.innerWidth < 768 || window.innerHeight < 560;
-      const dpr = Math.min(compact ? 1.5 : 2, window.devicePixelRatio || 1);
-      canvas.width = Math.floor(window.innerWidth * dpr);
-      canvas.height = Math.floor(window.innerHeight * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      canvas.width = Math.max(1, Math.floor(window.innerWidth));
+      canvas.height = Math.max(1, Math.floor(window.innerHeight));
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
     };
     resize();
     window.addEventListener('resize', resize);
@@ -230,6 +228,25 @@ export const TitleFlightCanvas: React.FC<TitleFlightCanvasProps> = ({
     let time = 0;
     let rafId = 0;
     let last = performance.now();
+    const glowCache = new Map<string, HTMLCanvasElement>();
+    const getGlow = (color: string): HTMLCanvasElement => {
+      let c = glowCache.get(color);
+      if (!c) {
+        c = document.createElement('canvas');
+        c.width = 64;
+        c.height = 64;
+        const gctx = c.getContext('2d');
+        if (gctx) {
+          const grad = gctx.createRadialGradient(32, 32, 2, 32, 32, 32);
+          grad.addColorStop(0, color);
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+          gctx.fillStyle = grad;
+          gctx.fillRect(0, 0, 64, 64);
+        }
+        glowCache.set(color, c);
+      }
+      return c;
+    };
 
     const drawLayeredMatrix = (
       matrix: string[],
@@ -491,11 +508,7 @@ export const TitleFlightCanvas: React.FC<TitleFlightCanvasProps> = ({
             ctx.restore();
           }
 
-          const bAura = ctx.createRadialGradient(bx, by, 4, bx, by, 72);
-          bAura.addColorStop(0, `${boss.threatColor}44`);
-          bAura.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = bAura;
-          ctx.fillRect(bx - 75, by - 75, 150, 150);
+          ctx.drawImage(getGlow(`${boss.threatColor}44`), bx - 72, by - 72, 144, 144);
 
           drawLayeredMatrix(
             boss.matrix,
@@ -541,7 +554,6 @@ export const TitleFlightCanvas: React.FC<TitleFlightCanvasProps> = ({
         if (sx > -120 && sx < w + 120 && sy > -120 && sy < h + 120) {
           if (e.z < 0.55) {
             const auraR = pxSize * 8;
-            const g = ctx.createRadialGradient(sx, sy, 1, sx, sy, auraR);
             const coreCol =
               e.kind === 'saucer'
                 ? 'rgba(56, 232, 255, 0.22)'
@@ -550,10 +562,7 @@ export const TitleFlightCanvas: React.FC<TitleFlightCanvasProps> = ({
                 : e.kind === 'drone'
                 ? 'rgba(16, 185, 129, 0.22)'
                 : 'rgba(251, 146, 60, 0.22)';
-            g.addColorStop(0, coreCol);
-            g.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            ctx.fillStyle = g;
-            ctx.fillRect(sx - auraR, sy - auraR, auraR * 2, auraR * 2);
+            ctx.drawImage(getGlow(coreCol), sx - auraR, sy - auraR, auraR * 2, auraR * 2);
           }
 
           drawLayeredMatrix(
@@ -597,14 +606,9 @@ export const TitleFlightCanvas: React.FC<TitleFlightCanvasProps> = ({
       const pxScale = 4.2 * (15 / Math.max(15, fighterMatrix[0]?.length ?? 15));
       const squash = 1 - Math.abs(bank) * 0.14;
 
-      const engineGlow = ctx.createRadialGradient(planeX, planeY + 26, 2, planeX, planeY + 26, isWarp ? 68 : 48);
-      engineGlow.addColorStop(
-        0,
-        equippedSkin.rainbowThrust ? 'rgba(244, 114, 182, 0.42)' : 'rgba(56, 232, 255, 0.34)'
-      );
-      engineGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = engineGlow;
-      ctx.fillRect(planeX - 72, planeY - 24, 144, 110);
+      const engineR = isWarp ? 68 : 48;
+      const engineCol = equippedSkin.rainbowThrust ? 'rgba(244, 114, 182, 0.42)' : 'rgba(56, 232, 255, 0.34)';
+      ctx.drawImage(getGlow(engineCol), planeX - engineR, planeY + 26 - engineR, engineR * 2, engineR * 2);
 
       if (Math.random() < (isWarp || equippedSkin.rainbowThrust ? 0.95 : 0.74)) {
         if (equippedSkin.rainbowThrust) {

@@ -140,6 +140,29 @@ function drawChevron(
   ctx.stroke();
 }
 
+const lairGlowSpriteCache = new Map<string, HTMLCanvasElement>();
+function getCachedLairGlow(color: string): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  let sprite = lairGlowSpriteCache.get(color);
+  if (sprite) return sprite;
+  if (lairGlowSpriteCache.size >= 32) {
+    const oldest = lairGlowSpriteCache.keys().next().value;
+    if (oldest !== undefined) lairGlowSpriteCache.delete(oldest);
+  }
+  sprite = document.createElement('canvas');
+  sprite.width = 128;
+  sprite.height = 128;
+  const gctx = sprite.getContext('2d');
+  if (!gctx) return null;
+  const grad = gctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+  grad.addColorStop(0, color);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  gctx.fillStyle = grad;
+  gctx.fillRect(0, 0, 128, 128);
+  lairGlowSpriteCache.set(color, sprite);
+  return sprite;
+}
+
 export function renderDynamicBiomeBackdrop(
   ctx: CanvasRenderingContext2D,
   biome: DynamicBiomeSpec,
@@ -156,19 +179,18 @@ export function renderDynamicBiomeBackdrop(
   ctx.fillStyle = biome.bgColor;
   ctx.fillRect(0, 0, LAIR_DIM, LAIR_DIM);
 
-  // Twin breathing cosmic nebulae responding to movement & combat stress
+  // Twin breathing cosmic nebulae responding to movement & combat stress (cached sprites)
   const pulse1 = Math.sin(nowSec * 2.2) * 38 + frameStress * 26;
-  const g1 = ctx.createRadialGradient(cx - 110, 165, 12, cx - 110, 165, 225 + pulse1);
-  g1.addColorStop(0, biome.nebulaA);
-  g1.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = g1;
-  ctx.fillRect(0, 0, LAIR_DIM, LAIR_DIM);
-
-  const g2 = ctx.createRadialGradient(cx + 125, 410, 10, cx + 125, 410, 240 - pulse1 * 0.4);
-  g2.addColorStop(0, biome.nebulaB);
-  g2.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = g2;
-  ctx.fillRect(0, 0, LAIR_DIM, LAIR_DIM);
+  const nebA = getCachedLairGlow(biome.nebulaA);
+  const nebB = getCachedLairGlow(biome.nebulaB);
+  const r1 = 225 + pulse1;
+  const r2 = 240 - pulse1 * 0.4;
+  if (nebA) {
+    ctx.drawImage(nebA, cx - 110 - r1, 165 - r1, r1 * 2, r1 * 2);
+  }
+  if (nebB) {
+    ctx.drawImage(nebB, cx + 125 - r2, 410 - r2, r2 * 2, r2 * 2);
+  }
 
 
 

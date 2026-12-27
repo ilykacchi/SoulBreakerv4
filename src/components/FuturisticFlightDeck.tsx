@@ -283,7 +283,7 @@ export const FuturisticFlightDeck: React.FC<FuturisticFlightDeckProps> = ({
           </div>
         ) : (
           /* 1:1 DIRECT FLIGHT TRACKPAD SURFACE */
-          <div className="relative h-full w-full border border-[#38E8FF]/45 bg-[#050912]/65 backdrop-blur-[2px]">
+          <div className="relative h-full w-full border border-[#38E8FF]/45 bg-[#050912]/80">
             {/* Chamfered tactical corners */}
             <span className="pointer-events-none absolute -top-[2px] -left-[2px] h-3 w-3 border-t-2 border-l-2 border-[#46EBFF]" />
             <span className="pointer-events-none absolute -top-[2px] -right-[2px] h-3 w-3 border-t-2 border-r-2 border-[#46EBFF]" />

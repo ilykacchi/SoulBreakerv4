@@ -1408,6 +1408,29 @@ function drawAnimatedMatrix(
   ctx.restore();
 }
 
+const radialGlowSpriteCache = new Map<string, HTMLCanvasElement>();
+function getCachedRadialGlow(color: string): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  let sprite = radialGlowSpriteCache.get(color);
+  if (sprite) return sprite;
+  if (radialGlowSpriteCache.size >= 64) {
+    const oldestKey = radialGlowSpriteCache.keys().next().value;
+    if (oldestKey !== undefined) radialGlowSpriteCache.delete(oldestKey);
+  }
+  sprite = document.createElement('canvas');
+  sprite.width = 64;
+  sprite.height = 64;
+  const gctx = sprite.getContext('2d');
+  if (!gctx) return null;
+  const grad = gctx.createRadialGradient(32, 32, 1, 32, 32, 32);
+  grad.addColorStop(0, color);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  gctx.fillStyle = grad;
+  gctx.fillRect(0, 0, 64, 64);
+  radialGlowSpriteCache.set(color, sprite);
+  return sprite;
+}
+
 function renderEnemySkinThrusters(
   ctx: CanvasRenderingContext2D,
   e: Enemy,
@@ -1469,17 +1492,18 @@ function renderEnemySkinThrusters(
     const sway = Math.sin(nowSec * 38 + jx * 0.2 + e.phase) * (isBoss ? 1.8 : 1.0);
     const tipY = jy - len;
 
-    // 1. Radial thermal nozzle bloom
+    // 1. Cached radial thermal nozzle bloom (zero per-frame gradient allocations)
     const bloomRad = hw * 2.15;
-    const bloom = ctx.createRadialGradient(jx, jy, 0.5, jx, jy - len * 0.16, bloomRad);
-    bloom.addColorStop(0, coreCol);
-    bloom.addColorStop(0.35, outerCol);
-    bloom.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.globalAlpha = enraged ? 0.66 : 0.48;
-    ctx.fillStyle = bloom;
-    ctx.beginPath();
-    ctx.arc(jx, jy - len * 0.12, bloomRad, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.globalAlpha = enraged ? 0.56 : 0.4;
+    const bloomSprite = getCachedRadialGlow(outerCol);
+    if (bloomSprite) {
+      ctx.drawImage(bloomSprite, jx - bloomRad, jy - len * 0.12 - bloomRad, bloomRad * 2, bloomRad * 2);
+    } else {
+      ctx.fillStyle = outerCol;
+      ctx.beginPath();
+      ctx.arc(jx, jy - len * 0.12, bloomRad, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // 2. Curved tapered outer plasma plume
     ctx.globalAlpha = 0.84;
@@ -2660,7 +2684,7 @@ export class ArenaEngine {
     this.waveBanner = `REBORN // HEARTS RESTORED (${this.rebornsMax - this.rebornsUsed} LEFT)`;
     this.waveBannerTimer = 2.2;
     this.addPopup(this.px, this.py - 28, 'REBORN!', '#38E8FF');
-    soundEngine.playDetermination();
+    soundEngine.playReborn();
     soundEngine.startBgm(boss ? 'boss' : 'arena');
     return true;
   }
@@ -2843,7 +2867,7 @@ export class ArenaEngine {
     }
 
     this.addPopup(this.px, this.py - 28, nova.label, colA);
-    soundEngine.playDetermination();
+    soundEngine.playNova();
     triggerHaptic('nova', this.hapticsEnabled);
   }
 
@@ -10523,28 +10547,29 @@ export class ArenaEngine {
       ctx.restore();
     }
 
-    // Volumetric Atmospheric Cloud Depth Layers (circular radial haze, no square bounds)
+    // Volumetric Atmospheric Cloud Depth Layers (cached radial haze sprites, zero per-frame allocations)
     ctx.save();
     for (const cl of this.clouds) {
-      const cg = ctx.createRadialGradient(cl.x, cl.y, 10, cl.x, cl.y, cl.radius);
       const cloudTint =
         lairSpec && lairBlend > 0.01
           ? lerpCssColor(cl.color, `${lairSpec.lairAccent}33`, lairBlend)
           : cl.color;
-      cg.addColorStop(0, cloudTint);
-      cg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = cg;
       ctx.globalAlpha = cl.alpha;
-      ctx.beginPath();
-      ctx.arc(cl.x, cl.y, cl.radius, 0, Math.PI * 2);
-      ctx.fill();
+      const cloudSprite = getCachedRadialGlow(cloudTint);
+      if (cloudSprite) {
+        ctx.drawImage(cloudSprite, cl.x - cl.radius, cl.y - cl.radius, cl.radius * 2, cl.radius * 2);
+      } else {
+        ctx.fillStyle = cloudTint;
+        ctx.beginPath();
+        ctx.arc(cl.x, cl.y, cl.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
-    ctx.restore();
 
     // 3-layer parallax starfield tinted by current biome or gradually shifting boss lair
+    const useLairTint = Boolean(lairSpec && lairBlend > 0.01);
     for (let si = 0; si < this.stars.length; si++) {
       const s = this.stars[si];
-      ctx.save();
       ctx.globalAlpha = s.alpha;
       const biomeStarCol =
         s.layer === 3
@@ -10552,12 +10577,11 @@ export class ArenaEngine {
           : si % 2 === 0
             ? biome.starSecondary
             : s.color;
-      ctx.fillStyle =
-        lairSpec && lairBlend > 0.01
-          ? si % 3 === 0
-            ? lerpHexColor(biomeStarCol, lairSpec.lairAccent, lairBlend)
-            : lerpHexColor(biomeStarCol, biome.starSecondary, lairBlend)
-          : biomeStarCol;
+      ctx.fillStyle = useLairTint && lairSpec
+        ? si % 3 === 0
+          ? lerpHexColor(biomeStarCol, lairSpec.lairAccent, lairBlend)
+          : lerpHexColor(biomeStarCol, biome.starSecondary, lairBlend)
+        : biomeStarCol;
       if (s.layer === 3) {
         // Distant pinpoint star diamond gleam
         ctx.beginPath();
@@ -10568,12 +10592,11 @@ export class ArenaEngine {
         ctx.closePath();
         ctx.fill();
       } else {
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, Math.max(0.8, s.size * 0.55), 0, Math.PI * 2);
-        ctx.fill();
+        const sz = Math.max(1.5, s.size * 1.1);
+        ctx.fillRect(s.x - sz * 0.5, s.y - sz * 0.5, sz, sz);
       }
-      ctx.restore();
     }
+    ctx.restore();
 
     // Dynamic Frenzy / Combat-Stress Corner Chevron Brackets (never plain strokeRect!)
     if (this.frenzyTimer > 0 || this.frameStress > 0.45) {

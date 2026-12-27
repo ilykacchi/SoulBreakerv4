@@ -446,10 +446,7 @@ const FighterHangarCanvas: React.FC<{
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const getDpr = () => {
-      const cap = window.innerWidth < 768 ? 1.5 : 2;
-      return Math.min(cap, window.devicePixelRatio || 1);
-    };
+    const getDpr = () => 1;
 
     const resize = () => {
       const parent = canvas.parentElement;
@@ -681,10 +678,7 @@ const BestiaryPreviewCanvas: React.FC<{
     let time = 0;
     let isVisible = typeof document === 'undefined' || !document.hidden;
 
-    const getDpr = () => {
-      const cap = window.innerWidth < 768 ? 1.5 : 2;
-      return Math.min(cap, window.devicePixelRatio || 1);
-    };
+    const getDpr = () => 1;
 
     const resize = () => {
       const parent = canvas.parentElement;
@@ -1089,7 +1083,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
     const clean = sanitizeCallsign(callsignDraft);
     setCallsignDraft(clean);
     setEditingCallsign(false);
-    playTone(540, 1080, 0.08, 0.04, 'triangle');
+    soundEngine.playSaveCallsign();
     updateStore((prev) => {
       const next = { ...prev, callsign: clean };
       if (auth.currentUser) {
@@ -1101,11 +1095,11 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
       return next;
     });
     showFlash(`CALLSIGN: ${clean}`);
-  }, [callsignDraft, playTone, showFlash, updateStore]);
+  }, [callsignDraft, showFlash, updateStore]);
 
   const updateSkinCustomization = useCallback(
     (skinId: SkinId, patch: Partial<SkinCustomization> | null) => {
-      playTone(520, 920, 0.06, 0.035, 'triangle');
+      soundEngine.playEquip();
       updateStore((prev) => {
         const nextMap = { ...(prev.skinCustomizations ?? {}) };
         if (!patch) {
@@ -1120,7 +1114,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
         return { ...prev, skinCustomizations: nextMap };
       });
     },
-    [playTone, updateStore]
+    [updateStore]
   );
 
   const launchShipToPlanet = useCallback(
@@ -1129,7 +1123,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
       const targetIdx = MENU_ITEMS.indexOf(targetName);
       if (targetIdx >= 0) setSel(targetIdx);
 
-      playTone(360, 980, 0.14, 0.04, 'triangle');
+      soundEngine.playShipLaunch();
       triggerHaptic('dash', store.settings.hapticsEnabled ?? true);
 
       let coord: FlightCoord = {
@@ -1152,38 +1146,38 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
       setFlyingToPlanet(targetName);
       setFlightCoord(coord);
     },
-    [flyingToPlanet, playTone, store.settings.hapticsEnabled]
+    [flyingToPlanet, store.settings.hapticsEnabled]
   );
 
   const handleShipArrival = useCallback(() => {
     if (!flyingToPlanet) return;
-    playTone(540, 1080, 0.07, 0.035, 'triangle');
+    soundEngine.playPlanetArrive();
     setTab(flyingToPlanet);
     setSub(0);
     setLbPage(1);
     setFlyingToPlanet(null);
     setFlightCoord(null);
-  }, [flyingToPlanet, playTone]);
+  }, [flyingToPlanet]);
 
   const openWeeklyPanel = useCallback(() => {
-    playTone(460, 740, 0.06, 0.035, 'triangle');
+    soundEngine.playModalOpen();
     setWeeklyOpen(true);
-  }, [playTone]);
+  }, []);
 
   const claimCalendarDay = useCallback(
     (dayReward: WeeklyDayReward) => {
       if (dayReward.day <= effectiveClaimedDays) {
-        playTone(420, 520, 0.05, 0.025, 'triangle');
+        soundEngine.playHover();
         showFlash(`DAY ${dayReward.day} ALREADY CLAIMED`);
         return;
       }
       if (nextClaimableDay === null) {
-        playTone(210, 140, 0.06, 0.03, 'sawtooth');
+        soundEngine.playError();
         showFlash(`NEXT REWARD IN ${utcCountdown}`);
         return;
       }
       if (dayReward.day !== nextClaimableDay) {
-        playTone(210, 140, 0.06, 0.03, 'sawtooth');
+        soundEngine.playError();
         showFlash(`CLAIM DAY ${nextClaimableDay} FIRST`);
         return;
       }
@@ -1192,7 +1186,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
       const bonusIfOwned = dayReward.shipId && !grantsShip ? 250 : 0;
       const totalCr = dayReward.coins + bonusIfOwned;
 
-      playTone(540, 1320, 0.16, 0.05, 'triangle');
+      soundEngine.playClaimReward();
       updateStore((prev) => ({
         ...prev,
         coins: prev.coins + totalCr,
@@ -1210,7 +1204,6 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
     [
       effectiveClaimedDays,
       nextClaimableDay,
-      playTone,
       showFlash,
       store.unlockedSkins,
       todayUtc,
@@ -1226,7 +1219,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
       const prog = Math.min(m.target, store.missions[m.progKey]);
       const isDone = store.missions.claimed[m.id];
       if (prog >= m.target && !isDone) {
-        playTone(520, 1240, 0.12, 0.045, 'triangle');
+        soundEngine.playClaimReward();
         updateStore((prev) => ({
           ...prev,
           coins: prev.coins + m.reward,
@@ -1240,10 +1233,10 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
         }));
         showFlash(`CONTRACT COMPLETE: +${m.reward} CR`);
       } else {
-        playTone(170, 110, 0.06, 0.025, 'sawtooth');
+        soundEngine.playError();
       }
     },
-    [playTone, showFlash, store.missions, updateStore]
+    [showFlash, store.missions, updateStore]
   );
 
   const claimMedal = useCallback(
@@ -1261,12 +1254,12 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
         }));
         showFlash(`${m.title}: +${m.reward} CR!`);
       } else if (isClaimed) {
-        playTone(420, 520, 0.05, 0.025, 'triangle');
+        soundEngine.playHover();
       } else {
-        playTone(170, 110, 0.06, 0.025, 'sawtooth');
+        soundEngine.playError();
       }
     },
-    [playTone, showFlash, store.claimedMedals, store.unlockedMedals, updateStore]
+    [showFlash, store.claimedMedals, store.unlockedMedals, updateStore]
   );
 
   const buyOrEquipSubWeapon = useCallback(
@@ -1275,13 +1268,13 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
       if (!spec) return;
       const isOwned = spec.cost === 0 || store.unlockedSubWeapons.includes(spec.id);
       if (isOwned) {
-        playTone(620, 1080, 0.07, 0.04, 'triangle');
+        soundEngine.playEquip();
         updateStore((prev) => ({ ...prev, selectedSubWeapon: spec.id }));
         showFlash(`EQUIPPED ${spec.name}`);
         return;
       }
       if (store.coins >= spec.cost) {
-        playTone(540, 1260, 0.12, 0.05, 'triangle');
+        soundEngine.playPurchase();
         updateStore((prev) => ({
           ...prev,
           coins: prev.coins - spec.cost,
@@ -1290,11 +1283,11 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
         }));
         showFlash(`UNLOCKED ${spec.name}!`);
       } else {
-        playTone(170, 110, 0.08, 0.035, 'sawtooth');
+        soundEngine.playError();
         showFlash(`NEED ${spec.cost} CR`);
       }
     },
-    [playTone, showFlash, store.coins, store.unlockedSubWeapons, updateStore]
+    [showFlash, store.coins, store.unlockedSubWeapons, updateStore]
   );
 
   const buyUpgrade = useCallback(
@@ -1303,12 +1296,12 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
       if (!upg) return;
       const curRank = store.upgrades[upg.id];
       if (curRank >= upg.maxRank) {
-        playTone(220, 220, 0.05, 0.02, 'square');
+        soundEngine.playHover();
         return;
       }
       const nextCost = upg.costs[curRank];
       if (store.coins >= nextCost) {
-        playTone(520, 1180, 0.1, 0.045, 'triangle');
+        soundEngine.playPurchase();
         updateStore((prev) => ({
           ...prev,
           coins: prev.coins - nextCost,
@@ -1319,11 +1312,11 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
         }));
         showFlash(`${upg.title} RANK ${curRank + 1}`);
       } else {
-        playTone(170, 110, 0.08, 0.035, 'sawtooth');
+        soundEngine.playError();
         showFlash(`NEED ${nextCost} CR`);
       }
     },
-    [playTone, showFlash, store.coins, store.upgrades, updateStore]
+    [showFlash, store.coins, store.upgrades, updateStore]
   );
 
   const toggleSettingAt = useCallback(
@@ -1340,9 +1333,9 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
       ];
       const key = keys[idx];
       if (!key) return;
-      playTone(540, 860, 0.06, 0.035, 'triangle');
       updateStore((prev) => {
         if (key === 'difficulty') {
+          soundEngine.playTabSwitch();
           const nextDiff: DifficultyMode =
             prev.settings.difficulty === 'STANDARD' ? 'VOID-HARD' : 'STANDARD';
           return {
@@ -1351,6 +1344,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
           };
         }
         if (key === 'touchDeck') {
+          soundEngine.playTabSwitch();
           const order: TouchDeckMode[] = ['AUTO', 'GIMBAL', 'DIRECT', 'OFF'];
           const curDeck = prev.settings.touchDeck ?? 'AUTO';
           const nextDeck = order[(order.indexOf(curDeck) + 1) % order.length];
@@ -1360,6 +1354,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
           };
         }
         const nextBool = !prev.settings[key];
+        soundEngine.playToggle(nextBool);
         if (key === 'hapticsEnabled' && nextBool) {
           triggerHaptic('ui', true);
         }
@@ -1372,7 +1367,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
         };
       });
     },
-    [playTone, updateStore]
+    [updateStore]
   );
 
   const buyOrEquipSkin = useCallback(
@@ -1381,7 +1376,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
         (!skin.weeklyExclusive && skin.price === 0) ||
         store.unlockedSkins.includes(skin.id);
       if (isOwned) {
-        playTone(620, 1080, 0.07, 0.04, 'triangle');
+        soundEngine.playEquip();
         updateStore((prev) => ({ ...prev, selectedSkin: skin.id }));
         return;
       }
@@ -1391,7 +1386,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
       }
       const cost = getSkinCost(skin);
       if (store.coins >= cost) {
-        playTone(520, 1160, 0.11, 0.045, 'triangle');
+        soundEngine.playPurchase();
         updateStore((prev) => ({
           ...prev,
           coins: prev.coins - cost,
@@ -1400,11 +1395,11 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
         }));
         showFlash(`UNLOCKED ${skin.name}`);
       } else {
-        playTone(170, 110, 0.09, 0.04, 'sawtooth');
+        soundEngine.playError();
         showFlash(`NEED ${cost} CR`);
       }
     },
-    [openWeeklyPanel, playTone, showFlash, store.coins, store.unlockedSkins, updateStore]
+    [openWeeklyPanel, showFlash, store.coins, store.unlockedSkins, updateStore]
   );
 
   const waveBoard = useMemo(
@@ -1476,7 +1471,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
       if (weeklyOpen) {
         if (e.code === 'Escape' || e.code === 'KeyX' || e.code === 'Backspace') {
           e.preventDefault();
-          playTone(260, 180, 0.05, 0.03, 'square');
+          soundEngine.playModalClose();
           setWeeklyOpen(false);
         } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyZ') {
           e.preventDefault();
@@ -1484,7 +1479,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
             const targetReward = WEEKLY_CALENDAR_REWARDS[nextClaimableDay - 1];
             if (targetReward) claimCalendarDay(targetReward);
           } else {
-            playTone(260, 180, 0.05, 0.03, 'square');
+            soundEngine.playModalClose();
             setWeeklyOpen(false);
           }
         }
@@ -1639,9 +1634,11 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
           setLbPage(1);
         } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
           e.preventDefault();
+          soundEngine.playPageFlip();
           setLbPage((p) => Math.max(1, p - 1));
         } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
           e.preventDefault();
+          soundEngine.playPageFlip();
           setLbPage((p) => Math.min(maxPages, p + 1));
         }
         return;
@@ -1769,14 +1766,14 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
     const hapticsOn = store.settings.hapticsEnabled ?? true;
     if (weeklyOpen) {
       if (action === 'BACK') {
-        playTone(260, 180, 0.05, 0.03, 'square');
+        soundEngine.playModalClose();
         setWeeklyOpen(false);
       } else if (action === 'CONFIRM' || action === 'START') {
         if (nextClaimableDay !== null) {
           const targetReward = WEEKLY_CALENDAR_REWARDS[nextClaimableDay - 1];
           if (targetReward) claimCalendarDay(targetReward);
         } else {
-          playTone(260, 180, 0.05, 0.03, 'square');
+          soundEngine.playModalClose();
           setWeeklyOpen(false);
         }
       }
@@ -1893,8 +1890,10 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
         );
         setLbPage(1);
       } else if (action === 'LEFT') {
+        soundEngine.playPageFlip();
         setLbPage((p) => Math.max(1, p - 1));
       } else if (action === 'RIGHT') {
+        soundEngine.playPageFlip();
         setLbPage((p) => Math.min(maxPages, p + 1));
       }
     } else if (tab === 'SKINS') {
@@ -2445,7 +2444,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
           }}
         >
           <section
-            className="absolute top-0 left-0 border-2 border-[#2882AF] bg-[#060913]/84 backdrop-blur-[2px]"
+            className="absolute top-0 left-0 border-2 border-[#2882AF] bg-[#060913]/92"
             style={{
               width: 540,
               height: 420,
@@ -3241,7 +3240,10 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
               <div className="mt-auto flex w-full items-center justify-between pb-[12px]">
                 <button
                   type="button"
-                  onClick={() => setLbPage((p) => Math.max(1, p - 1))}
+                  onClick={() => {
+                    soundEngine.playPageFlip();
+                    setLbPage((p) => Math.max(1, p - 1));
+                  }}
                   className="flex h-[24px] w-[72px] cursor-pointer items-center justify-center bg-[#0E1626] hover:bg-[#172640]"
                 >
                   <PixelBitmapText text="< [A]" color="#8CC3E1" scale={1.6} letterGap={1} />
@@ -3266,7 +3268,10 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setLbPage((p) => Math.min(maxLbPages, p + 1))}
+                  onClick={() => {
+                    soundEngine.playPageFlip();
+                    setLbPage((p) => Math.min(maxLbPages, p + 1));
+                  }}
                   className="flex h-[24px] w-[72px] cursor-pointer items-center justify-center bg-[#0E1626] hover:bg-[#172640]"
                 >
                   <PixelBitmapText text="[D] >" color="#8CC3E1" scale={1.6} letterGap={1} />
@@ -4157,7 +4162,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    playTone(260, 180, 0.05, 0.03, 'square');
+                    soundEngine.playModalClose();
                     setWeeklyOpen(false);
                   }}
                   className="cursor-pointer bg-[#0E1626] px-2 py-1 hover:bg-[#172640]"
@@ -4312,7 +4317,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    playTone(260, 180, 0.05, 0.03, 'square');
+                    soundEngine.playModalClose();
                     setWeeklyOpen(false);
                   }}
                   className="flex h-[26px] w-[140px] cursor-pointer items-center justify-center border border-[#2882AF] bg-[#0C232A] hover:bg-[#112F38]"

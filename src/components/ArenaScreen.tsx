@@ -47,7 +47,41 @@ const CYAN_HEART_ROWS = [
   '000010000',
 ];
 
-const CyanHeartIcon: React.FC<{ state: 'full' | 'half' | 'empty'; sizeClass?: string }> = ({
+const CYAN_HEART_FULL_PATH = (() => {
+  let d = '';
+  for (let r = 0; r < CYAN_HEART_ROWS.length; r++) {
+    const row = CYAN_HEART_ROWS[r];
+    let runStart = -1;
+    for (let c = 0; c <= row.length; c++) {
+      const on = c < row.length && row[c] === '1';
+      if (on && runStart === -1) runStart = c;
+      else if (!on && runStart !== -1) {
+        d += `M${runStart},${r}h${c - runStart}v1h-${c - runStart}z`;
+        runStart = -1;
+      }
+    }
+  }
+  return d;
+})();
+
+const CYAN_HEART_HALF_PATH = (() => {
+  let d = '';
+  for (let r = 0; r < CYAN_HEART_ROWS.length; r++) {
+    const row = CYAN_HEART_ROWS[r];
+    let runStart = -1;
+    for (let c = 0; c <= 4; c++) {
+      const on = c < 4 && row[c] === '1';
+      if (on && runStart === -1) runStart = c;
+      else if (!on && runStart !== -1) {
+        d += `M${runStart},${r}h${c - runStart}v1h-${c - runStart}z`;
+        runStart = -1;
+      }
+    }
+  }
+  return d;
+})();
+
+const CyanHeartIcon: React.FC<{ state: 'full' | 'half' | 'empty'; sizeClass?: string }> = React.memo(({
   state,
   sizeClass = 'h-3.5 w-4',
 }) => (
@@ -57,25 +91,10 @@ const CyanHeartIcon: React.FC<{ state: 'full' | 'half' | 'empty'; sizeClass?: st
     shapeRendering="crispEdges"
     aria-hidden="true"
   >
-    {CYAN_HEART_ROWS.map((row, r) =>
-      Array.from(row).map((ch, c) => {
-        if (ch === '0') return null;
-        const filled =
-          state === 'full' || (state === 'half' && c < 4);
-        return (
-          <rect
-            key={`${r}-${c}`}
-            x={c}
-            y={r}
-            width={1}
-            height={1}
-            fill={filled ? '#38E8FF' : '#1E293B'}
-          />
-        );
-      })
-    )}
+    <path d={CYAN_HEART_FULL_PATH} fill={state === 'full' ? '#38E8FF' : '#1E293B'} />
+    {state === 'half' && <path d={CYAN_HEART_HALF_PATH} fill="#38E8FF" />}
   </svg>
-);
+));
 
 const BossPixelSprite: React.FC<{ boss: BossSpec }> = ({ boss }) => {
   const rows = boss.matrix.length;
@@ -260,7 +279,7 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
           soundEngine.setEnabled(next);
           const cur = loadHubStore();
           saveHubStore({ ...cur, settings: { ...cur.settings, sfxEnabled: next } });
-          if (next) soundEngine.playMenuSelect();
+          if (next) soundEngine.playToggle(true);
           return next;
         });
         return;
@@ -272,7 +291,7 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
           soundEngine.setMusicEnabled(next);
           const cur = loadHubStore();
           saveHubStore({ ...cur, settings: { ...cur.settings, musicEnabled: next } });
-          soundEngine.playMenuSelect();
+          soundEngine.playToggle(next);
           return next;
         });
         return;
@@ -508,6 +527,11 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
     let rafId = 0;
     let last = performance.now();
     let hudTick = 0;
+    let lastHudKey = '';
+    let cachedCanvas: HTMLCanvasElement | null = null;
+    let cachedCtx: CanvasRenderingContext2D | null = null;
+    let cachedOuterCanvas: HTMLCanvasElement | null = null;
+    let cachedOuterCtx: CanvasRenderingContext2D | null = null;
 
     const prevPad = {
       dash: false,
@@ -703,20 +727,27 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
       }
 
       engine.update(dt);
-      const canvas = canvasRef.current;
-      if (canvas) {
-        const ctx = canvas.getContext('2d');
-        if (ctx) engine.render(ctx);
+      if (canvasRef.current !== cachedCanvas) {
+        cachedCanvas = canvasRef.current;
+        cachedCtx = cachedCanvas ? cachedCanvas.getContext('2d') : null;
       }
-      const outerCanvas = outerCanvasRef.current;
-      if (outerCanvas) {
-        const outerCtx = outerCanvas.getContext('2d');
-        if (outerCtx) engine.renderOuterFourthWallCanvas(outerCtx);
+      if (cachedCtx) engine.render(cachedCtx);
+
+      if (outerCanvasRef.current !== cachedOuterCanvas) {
+        cachedOuterCanvas = outerCanvasRef.current;
+        cachedOuterCtx = cachedOuterCanvas ? cachedOuterCanvas.getContext('2d') : null;
       }
+      if (cachedOuterCtx) engine.renderOuterFourthWallCanvas(cachedOuterCtx);
+
       hudTick += dt;
-      if (hudTick >= 0.04) {
+      if (hudTick >= 0.08 && !engine.paused) {
         hudTick = 0;
-        setHud(engine.getHud());
+        const nextHud = engine.getHud();
+        const hudKey = `${nextHud.score}|${nextHud.credits}|${nextHud.hull}|${nextHud.sector}|${Math.round(nextHud.sectorProgress * 100)}|${Math.round(nextHud.novaCharge)}|${Math.ceil(nextHud.bossHp)}|${nextHud.combo}|${nextHud.gameOver}|${nextHud.victory}|${nextHud.waveBanner ?? ''}|${nextHud.bossIntro?.id ?? ''}|${nextHud.perkChoices?.length ?? 0}|${nextHud.bossKillCinematic ? 1 : 0}|${nextHud.frenzyTimer > 0 ? Math.ceil(nextHud.frenzyTimer) : 0}|${nextHud.overdriveTimer > 0 ? Math.ceil(nextHud.overdriveTimer) : 0}|${nextHud.blitzTimeLeft ?? ''}|${nextHud.frameStress > 0.35 ? 1 : 0}|${nextHud.sectorHazardBanner ?? ''}`;
+        if (hudKey !== lastHudKey) {
+          lastHudKey = hudKey;
+          setHud(nextHud);
+        }
       }
       rafId = requestAnimationFrame(loop);
     };
@@ -747,8 +778,7 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
     engine.paused = !engine.paused;
     engine.clearKeys();
     setPaused(engine.paused);
-    if (engine.paused) soundEngine.playMenuBack();
-    else soundEngine.playMenuSelect();
+    soundEngine.playPauseToggle(engine.paused);
   };
 
   const handleRepair = () => {
@@ -765,6 +795,7 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
   };
 
   const handleRestart = () => {
+    soundEngine.playRestart();
     engine.reset();
     setPaused(false);
     setUpgrades({ ...engine.upgrades });
@@ -784,7 +815,7 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
       engine.setAutoFire(next);
       const cur = loadHubStore();
       saveHubStore({ ...cur, settings: { ...cur.settings, autoFire: next } });
-      soundEngine.playMenuSelect();
+      soundEngine.playToggle(next);
       return next;
     });
   };
@@ -795,7 +826,7 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
       const target = next ?? order[(order.indexOf(prev) + 1) % order.length];
       const cur = loadHubStore();
       saveHubStore({ ...cur, settings: { ...cur.settings, touchDeck: target } });
-      soundEngine.playMenuSelect();
+      soundEngine.playTabSwitch();
       return target;
     });
   };
@@ -806,7 +837,7 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
       engine.setHapticsEnabled(next);
       const cur = loadHubStore();
       saveHubStore({ ...cur, settings: { ...cur.settings, hapticsEnabled: next } });
-      soundEngine.playMenuSelect();
+      soundEngine.playToggle(next);
       if (next) triggerHaptic('ui', true);
       return next;
     });

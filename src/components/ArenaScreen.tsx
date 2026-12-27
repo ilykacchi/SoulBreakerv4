@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { auth } from '../firebase';
-import { ARENA_HEIGHT, ARENA_WIDTH, ArenaEngine, ArenaHud, ArenaUpgrades, ROGUE_PERKS } from '../game/arenaEngine';
+import { ARENA_HEIGHT, ARENA_WIDTH, ArenaEngine, ArenaHud, ArenaUpgrades, DEMO_MODE, ROGUE_PERKS } from '../game/arenaEngine';
 import { flushCloudSync } from '../game/cloudSync';
 import { BossSpec } from '../game/enemyCatalog';
 import { OUTER_CANVAS_SIZE } from '../game/fourthWallBossFx';
@@ -330,7 +330,7 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
         if (e.code === 'Enter' || e.code === 'Space') {
           e.preventDefault();
           soundEngine.playMenuSelect();
-          if (activeMode === 'boss-practice') {
+          if (DEMO_MODE || engine.demoComplete || activeMode === 'boss-practice') {
             handleRestart();
           } else {
             engine.continueEndlessLoop();
@@ -635,7 +635,7 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
           engine.setGamepadFire(false);
           if (edgeConfirm) {
             soundEngine.playMenuSelect();
-            if (curHud.mode === 'boss-practice') {
+            if (DEMO_MODE || curHud.demoComplete || curHud.mode === 'boss-practice') {
               engine.reset();
             } else {
               engine.continueEndlessLoop();
@@ -743,7 +743,7 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
       if (hudTick >= 0.08 && !engine.paused) {
         hudTick = 0;
         const nextHud = engine.getHud();
-        const hudKey = `${nextHud.score}|${nextHud.credits}|${nextHud.hull}|${nextHud.sector}|${Math.round(nextHud.sectorProgress * 100)}|${Math.round(nextHud.novaCharge)}|${Math.ceil(nextHud.bossHp)}|${nextHud.combo}|${nextHud.gameOver}|${nextHud.victory}|${nextHud.waveBanner ?? ''}|${nextHud.bossIntro?.id ?? ''}|${nextHud.perkChoices?.length ?? 0}|${nextHud.bossKillCinematic ? 1 : 0}|${nextHud.frenzyTimer > 0 ? Math.ceil(nextHud.frenzyTimer) : 0}|${nextHud.overdriveTimer > 0 ? Math.ceil(nextHud.overdriveTimer) : 0}|${nextHud.blitzTimeLeft ?? ''}|${nextHud.frameStress > 0.35 ? 1 : 0}|${nextHud.sectorHazardBanner ?? ''}`;
+        const hudKey = `${nextHud.score}|${nextHud.credits}|${nextHud.hull}|${nextHud.sector}|${Math.round(nextHud.sectorProgress * 100)}|${Math.round(nextHud.novaCharge)}|${Math.ceil(nextHud.bossHp)}|${nextHud.combo}|${nextHud.gameOver}|${nextHud.victory}|${nextHud.demoComplete}|${nextHud.waveBanner ?? ''}|${nextHud.bossIntro?.id ?? ''}|${nextHud.perkChoices?.length ?? 0}|${nextHud.bossKillCinematic ? 1 : 0}|${nextHud.frenzyTimer > 0 ? Math.ceil(nextHud.frenzyTimer) : 0}|${nextHud.overdriveTimer > 0 ? Math.ceil(nextHud.overdriveTimer) : 0}|${nextHud.blitzTimeLeft ?? ''}|${nextHud.frameStress > 0.35 ? 1 : 0}|${nextHud.sectorHazardBanner ?? ''}`;
         if (hudKey !== lastHudKey) {
           lastHudKey = hudKey;
           setHud(nextHud);
@@ -1657,84 +1657,154 @@ export const ArenaScreen: React.FC<ArenaScreenProps> = ({
           </div>
         )}
 
-        {/* Campaign Finale / Boss Practice Victory Modal */}
+        {/* Campaign Finale / Boss Practice / Demo Complete Victory Modal */}
         {hud.victory && !hud.gameOver && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/92 p-3 sm:p-5">
-            <div className="max-h-full w-full max-w-sm overflow-y-auto border-2 border-[#FFD741] bg-[#050814] p-4 text-center font-mono text-xs shadow-[0_0_28px_rgba(250,204,21,0.28)] sm:p-5">
-              <div
-                style={{ fontFamily: '"DotGothic16", monospace' }}
-                className="text-[10px] tracking-[0.22em] text-[#38E8FF]"
-              >
-                {activeMode === 'boss-practice'
-                  ? 'SIMULATION COMPLETE // ARCHIVE CLEAR'
-                  : `SECTOR 60 LIBERATED // LOOP ${hud.loopCount} CLEAR`}
-              </div>
-              <h2
-                style={{ fontFamily: '"Jersey 10", monospace' }}
-                className="mt-1.5 text-3xl tracking-[0.14em] text-[#FFD741] sm:text-4xl"
-              >
-                {activeMode === 'boss-practice' ? 'TARGET NEUTRALIZED' : 'VICTORY ACHIEVED'}
-              </h2>
-              <div
-                style={{ fontFamily: '"DotGothic16", monospace' }}
-                className="mt-1 text-[11px] text-slate-300"
-              >
-                {activeMode === 'boss-practice'
-                  ? `${hud.bossName ?? 'SECTOR BOSS'} DEFEATED`
-                  : 'OMEGA-CLASS DREADNOUGHT DESTROYED'}
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-2 border border-white/10 bg-black/60 p-3 text-[11px]">
-                <div className="flex flex-col">
-                  <span className="text-[9px] text-slate-400">FINAL SCORE</span>
-                  <span className="text-sm font-bold text-white tabular-nums">
-                    {hud.score.toLocaleString()}
-                  </span>
+            {DEMO_MODE || hud.demoComplete ? (
+              <div className="max-h-full w-full max-w-md overflow-y-auto border-2 border-[#FFD741] bg-[#050814] p-5 text-center font-mono text-xs shadow-[0_0_32px_rgba(250,204,21,0.34)] sm:p-6">
+                <div
+                  style={{ fontFamily: '"DotGothic16", monospace' }}
+                  className="text-[10px] tracking-[0.26em] text-[#38E8FF]"
+                >
+                  [DEMO BUILD] // SECTOR 1 BOSS DEFEATED
                 </div>
-                <div className="flex flex-col">
-                  <span className="text-[9px] text-slate-400">
-                    {activeMode === 'boss-practice' ? 'CREDITS' : 'WAVE REACHED'}
-                  </span>
-                  <span className="text-sm font-bold text-[#FFD741] tabular-nums">
-                    {activeMode === 'boss-practice'
-                      ? `${hud.credits} CR`
-                      : `W${String(hud.sector).padStart(2, '0')} · LOOP ${hud.loopCount}`}
-                  </span>
+                <h2
+                  style={{ fontFamily: '"Jersey 10", monospace' }}
+                  className="mt-2 text-3xl leading-[0.98] tracking-[0.1em] text-[#FFD741] sm:text-4xl"
+                >
+                  SECTOR CLEARED — DEMO COMPLETE
+                </h2>
+                <div
+                  style={{ fontFamily: '"DotGothic16", monospace' }}
+                  className="mt-2 text-[11px] tracking-[0.06em] text-slate-300"
+                >
+                  {hud.bossName ? `${hud.bossName} NEUTRALIZED` : 'SECTOR 1 GUARDIAN DESTROYED'}
                 </div>
-              </div>
 
-              <div className="mt-4 flex flex-col gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playMenuSelect();
-                    if (activeMode === 'boss-practice') {
+                <div className="mt-4 grid grid-cols-2 gap-2 border border-[#FFD741]/35 bg-black/75 p-3 text-[11px]">
+                  <div className="flex flex-col">
+                    <span className="text-[9px] tracking-[0.12em] text-slate-400">FINAL SCORE</span>
+                    <span className="mt-0.5 text-lg font-bold text-white tabular-nums">
+                      {hud.score.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-[9px] tracking-[0.12em] text-slate-400">SHIP / CREDITS</span>
+                    <span className="mt-0.5 text-lg font-bold text-[#FFD741] tabular-nums">
+                      {hud.credits} CR
+                    </span>
+                  </div>
+                </div>
+
+                <div
+                  style={{ fontFamily: '"DotGothic16", monospace' }}
+                  className="mt-3 border border-[#38E8FF]/30 bg-[#071525] px-3 py-2 text-[10px] tracking-[0.06em] text-[#8CEBFF]"
+                >
+                  MORE SHIPS, MODES &amp; SECTORS IN THE FULL VERSION
+                </div>
+
+                <div className="mt-4 flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playMenuSelect();
                       handleRestart();
-                    } else {
-                      engine.continueEndlessLoop();
-                      setHud(engine.getHud());
-                    }
-                  }}
-                  className="w-full cursor-pointer whitespace-nowrap border border-[#FFD741] bg-[#FFD741]/15 px-4 py-2.5 font-bold tracking-[0.1em] text-[#FFD741] hover:bg-[#FFD741]/30"
+                    }}
+                    className="w-full cursor-pointer whitespace-nowrap border-2 border-[#FFD741] bg-[#FFD741]/20 px-4 py-2.5 text-sm font-bold tracking-[0.14em] text-[#FFD741] hover:bg-[#FFD741]/35"
+                  >
+                    PLAY AGAIN
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playMenuBack();
+                      engine.flushProgress();
+                      void flushCloudSync(auth.currentUser, loadHubStore()).catch(() => {});
+                      onExitToHub();
+                    }}
+                    className="w-full cursor-pointer whitespace-nowrap border border-slate-700 bg-black px-4 py-2 text-slate-300 hover:border-[#38E8FF] hover:text-white"
+                  >
+                    RETURN TO HUB
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="max-h-full w-full max-w-sm overflow-y-auto border-2 border-[#FFD741] bg-[#050814] p-4 text-center font-mono text-xs shadow-[0_0_28px_rgba(250,204,21,0.28)] sm:p-5">
+                <div
+                  style={{ fontFamily: '"DotGothic16", monospace' }}
+                  className="text-[10px] tracking-[0.22em] text-[#38E8FF]"
                 >
                   {activeMode === 'boss-practice'
-                    ? 'PRACTICE REMATCH'
-                    : `ENTER LOOP ${hud.loopCount + 1} // ENDLESS+`}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playMenuBack();
-                    engine.flushProgress();
-                    void flushCloudSync(auth.currentUser, loadHubStore()).catch(() => {});
-                    onExitToHub();
-                  }}
-                  className="w-full cursor-pointer whitespace-nowrap border border-slate-700 bg-black px-4 py-2 text-slate-300 hover:border-[#38E8FF] hover:text-white"
+                    ? 'SIMULATION COMPLETE // ARCHIVE CLEAR'
+                    : `SECTOR 60 LIBERATED // LOOP ${hud.loopCount} CLEAR`}
+                </div>
+                <h2
+                  style={{ fontFamily: '"Jersey 10", monospace' }}
+                  className="mt-1.5 text-3xl tracking-[0.14em] text-[#FFD741] sm:text-4xl"
                 >
-                  RETURN TO HUB
-                </button>
+                  {activeMode === 'boss-practice' ? 'TARGET NEUTRALIZED' : 'VICTORY ACHIEVED'}
+                </h2>
+                <div
+                  style={{ fontFamily: '"DotGothic16", monospace' }}
+                  className="mt-1 text-[11px] text-slate-300"
+                >
+                  {activeMode === 'boss-practice'
+                    ? `${hud.bossName ?? 'SECTOR BOSS'} DEFEATED`
+                    : 'OMEGA-CLASS DREADNOUGHT DESTROYED'}
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-2 border border-white/10 bg-black/60 p-3 text-[11px]">
+                  <div className="flex flex-col">
+                    <span className="text-[9px] text-slate-400">FINAL SCORE</span>
+                    <span className="text-sm font-bold text-white tabular-nums">
+                      {hud.score.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="text-[9px] text-slate-400">
+                      {activeMode === 'boss-practice' ? 'CREDITS' : 'WAVE REACHED'}
+                    </span>
+                    <span className="text-sm font-bold text-[#FFD741] tabular-nums">
+                      {activeMode === 'boss-practice'
+                        ? `${hud.credits} CR`
+                        : `W${String(hud.sector).padStart(2, '0')} · LOOP ${hud.loopCount}`}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playMenuSelect();
+                      if (activeMode === 'boss-practice') {
+                        handleRestart();
+                      } else {
+                        engine.continueEndlessLoop();
+                        setHud(engine.getHud());
+                      }
+                    }}
+                    className="w-full cursor-pointer whitespace-nowrap border border-[#FFD741] bg-[#FFD741]/15 px-4 py-2.5 font-bold tracking-[0.1em] text-[#FFD741] hover:bg-[#FFD741]/30"
+                  >
+                    {activeMode === 'boss-practice'
+                      ? 'PRACTICE REMATCH'
+                      : `ENTER LOOP ${hud.loopCount + 1} // ENDLESS+`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playMenuBack();
+                      engine.flushProgress();
+                      void flushCloudSync(auth.currentUser, loadHubStore()).catch(() => {});
+                      onExitToHub();
+                    }}
+                    className="w-full cursor-pointer whitespace-nowrap border border-slate-700 bg-black px-4 py-2 text-slate-300 hover:border-[#38E8FF] hover:text-white"
+                  >
+                    RETURN TO HUB
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
 

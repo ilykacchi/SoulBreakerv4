@@ -1,3 +1,7 @@
+export const DEMO_MODE = true;
+export const DEMO_STARTER_SHIP_ID = 'VANGUARD' as const;
+export const DEMO_STARTER_MODE = 'sector-run' as const;
+
 if (typeof CanvasRenderingContext2D !== 'undefined' && !(CanvasRenderingContext2D.prototype as any).__safeArcPatched) {
   const origArc = CanvasRenderingContext2D.prototype.arc;
   CanvasRenderingContext2D.prototype.arc = function (
@@ -841,6 +845,7 @@ export interface ArenaHud {
   sectorHazardBanner: string | null;
   gameOver: boolean;
   victory: boolean;
+  demoComplete: boolean;
   loopCount: number;
   practiceBossId: string | null;
   bossKillCinematic: {
@@ -1767,6 +1772,7 @@ export class ArenaEngine {
   public paused = false;
   public gameOver = false;
   public victory = false;
+  public demoComplete = false;
   public bossRush = false;
   public mode: GameModeId = 'sector-run';
 
@@ -2024,7 +2030,12 @@ export class ArenaEngine {
     if (options?.permUpgrades) this.permUpgrades = { ...options.permUpgrades };
     if (options?.difficulty) this.difficulty = options.difficulty;
     if (options?.practiceBossId) this.practiceBossId = options.practiceBossId;
-    if (options?.mode) {
+    if (DEMO_MODE) {
+      this.skinId = DEMO_STARTER_SHIP_ID;
+      this.mode = DEMO_STARTER_MODE;
+      this.bossRush = false;
+      this.practiceBossId = null;
+    } else if (options?.mode) {
       this.mode = options.mode;
       this.bossRush = options.mode === 'boss-rush';
     } else if (typeof options?.bossRush === 'boolean') {
@@ -2228,6 +2239,7 @@ export class ArenaEngine {
     this.paused = false;
     this.gameOver = false;
     this.victory = false;
+    this.demoComplete = false;
     this.loopCount = 1;
     this.usedBossIds.clear();
     this.lastBossId = null;
@@ -3158,6 +3170,7 @@ export class ArenaEngine {
       sectorHazardBanner: this.sectorHazardBannerTimer > 0 ? this.sectorHazardBanner : null,
       gameOver: this.gameOver,
       victory: this.victory,
+      demoComplete: this.demoComplete,
       loopCount: this.loopCount,
       practiceBossId: this.practiceBossId,
       bossKillCinematic: this.bossKillCinematic
@@ -3449,13 +3462,21 @@ export class ArenaEngine {
         this.bossKillCinematic = null;
         this.pendingPerkAfterBoss = false;
         this.waveClearDelay = 0;
+        const isDemoSector1Clear =
+          DEMO_MODE &&
+          this.mode !== 'boss-practice' &&
+          this.mode !== 'score-blitz' &&
+          (this.bossRush || this.sector >= 3);
         const isCampaignFinale =
           !this.bossRush &&
           this.mode !== 'score-blitz' &&
           this.mode !== 'boss-practice' &&
           this.sector === 60 &&
           this.loopCount === 1;
-        if (this.mode === 'boss-practice' || isCampaignFinale) {
+        if (isDemoSector1Clear || this.mode === 'boss-practice' || isCampaignFinale) {
+          if (isDemoSector1Clear) {
+            this.demoComplete = true;
+          }
           if (isCampaignFinale) {
             this.runCampaignsCleared = 1;
           }

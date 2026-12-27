@@ -14,6 +14,7 @@ import {
   loadAndMergeCloudSave,
   scheduleCloudSync,
 } from '../game/cloudSync';
+import { DEMO_MODE, DEMO_STARTER_MODE, DEMO_STARTER_SHIP_ID } from '../game/arenaEngine';
 import { BOSS_ROSTER, BossSpec, ENEMY_VARIANTS, EnemyVariantSpec } from '../game/enemyCatalog';
 import {
   getBossDeathProfile,
@@ -879,7 +880,13 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
   onPlaySingleplayer,
   onBackToTitle,
 }) => {
-  const [store, setStore] = useState<HubStore>(() => loadHubStore());
+  const [store, setStore] = useState<HubStore>(() => {
+    const loaded = loadHubStore();
+    if (DEMO_MODE && loaded.selectedSkin !== DEMO_STARTER_SHIP_ID) {
+      return { ...loaded, selectedSkin: DEMO_STARTER_SHIP_ID };
+    }
+    return loaded;
+  });
   const [tab, setTab] = useState<HubTab>('HUB');
   const [sel, setSel] = useState<number>(0); // 0..7 for HUB options
   const [sub, setSub] = useState<number>(0); // 0-indexed item inside sub-tabs
@@ -1372,6 +1379,11 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
 
   const buyOrEquipSkin = useCallback(
     (skin: ShipSkin) => {
+      if (DEMO_MODE && skin.id !== DEMO_STARTER_SHIP_ID) {
+        soundEngine.playError();
+        showFlash('[FULL VERSION ONLY]');
+        return;
+      }
       const isOwned =
         (!skin.weeklyExclusive && skin.price === 0) ||
         store.unlockedSkins.includes(skin.id);
@@ -1522,17 +1534,30 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
       }
 
       if (tab === 'GAMEPLAY') {
-        if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+          e.preventDefault();
+          playTone(340, 440, 0.035, 0.02, 'square');
+          setSub((prev) => (prev - 1 + GAME_MODES.length) % GAME_MODES.length);
+        } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+          e.preventDefault();
+          playTone(340, 440, 0.035, 0.02, 'square');
+          setSub((prev) => (prev + 1) % GAME_MODES.length);
+        } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
           e.preventDefault();
           playTone(360, 480, 0.04, 0.025, 'square');
-          setSub((prev) => (prev - 1 + GAME_MODES.length) % GAME_MODES.length);
+          setSub((prev) => (prev - 2 + GAME_MODES.length) % GAME_MODES.length);
         } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
           e.preventDefault();
           playTone(360, 480, 0.04, 0.025, 'square');
-          setSub((prev) => (prev + 1) % GAME_MODES.length);
+          setSub((prev) => (prev + 2) % GAME_MODES.length);
         } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyZ') {
           e.preventDefault();
           const chosen = GAME_MODES[sub] ?? GAME_MODES[0];
+          if (DEMO_MODE && chosen.id !== DEMO_STARTER_MODE) {
+            soundEngine.playError();
+            showFlash('[FULL VERSION ONLY]');
+            return;
+          }
           playTone(620, 1240, 0.09, 0.045, 'triangle');
           onPlaySingleplayer(store, chosen.id);
         }
@@ -1540,14 +1565,22 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
       }
 
       if (tab === 'MISSIONS') {
-        if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+          e.preventDefault();
+          playTone(340, 440, 0.035, 0.02, 'square');
+          setSub((prev) => (prev - 1 + DAILY_MISSION_DEFS.length) % DAILY_MISSION_DEFS.length);
+        } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+          e.preventDefault();
+          playTone(340, 440, 0.035, 0.02, 'square');
+          setSub((prev) => (prev + 1) % DAILY_MISSION_DEFS.length);
+        } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
           e.preventDefault();
           playTone(360, 480, 0.04, 0.025, 'square');
-          setSub((prev) => (prev - 1 + DAILY_MISSION_DEFS.length) % DAILY_MISSION_DEFS.length);
+          setSub((prev) => (prev - 2 + DAILY_MISSION_DEFS.length) % DAILY_MISSION_DEFS.length);
         } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
           e.preventDefault();
           playTone(360, 480, 0.04, 0.025, 'square');
-          setSub((prev) => (prev + 1) % DAILY_MISSION_DEFS.length);
+          setSub((prev) => (prev + 2) % DAILY_MISSION_DEFS.length);
         } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyZ') {
           e.preventDefault();
           claimMission(sub);
@@ -1581,19 +1614,27 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
 
       if (tab === 'UPGRADES') {
         const listLen = upgradeSubTab === 'WEAPONS' ? SUB_WEAPON_DEFS.length : HUB_UPGRADE_DEFS.length;
-        if (e.code === 'Tab' || e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowRight' || e.code === 'KeyD') {
+        if (e.code === 'Tab' || e.code === 'KeyQ' || e.code === 'KeyE') {
           e.preventDefault();
           playTone(440, 660, 0.04, 0.025, 'triangle');
           setUpgradeSubTab((prev) => (prev === 'SYSTEMS' ? 'WEAPONS' : 'SYSTEMS'));
           setSub(0);
+        } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+          e.preventDefault();
+          playTone(340, 440, 0.035, 0.02, 'square');
+          setSub((prev) => (prev - 1 + listLen) % listLen);
+        } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+          e.preventDefault();
+          playTone(340, 440, 0.035, 0.02, 'square');
+          setSub((prev) => (prev + 1) % listLen);
         } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
           e.preventDefault();
           playTone(360, 480, 0.04, 0.025, 'square');
-          setSub((prev) => (prev - 1 + listLen) % listLen);
+          setSub((prev) => (prev - 2 + listLen) % listLen);
         } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
           e.preventDefault();
           playTone(360, 480, 0.04, 0.025, 'square');
-          setSub((prev) => (prev + 1) % listLen);
+          setSub((prev) => (prev + 2) % listLen);
         } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyZ') {
           e.preventDefault();
           if (upgradeSubTab === 'WEAPONS') buyOrEquipSubWeapon(sub);
@@ -1724,6 +1765,11 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
           bestiaryFilter === 'BOSSES'
         ) {
           e.preventDefault();
+          if (DEMO_MODE) {
+            soundEngine.playError();
+            showFlash('[FULL VERSION ONLY]');
+            return;
+          }
           const boss = BOSS_ROSTER[Math.min(BOSS_ROSTER.length - 1, Math.max(0, sub))];
           if (boss) {
             playTone(620, 1240, 0.09, 0.045, 'triangle');
@@ -1813,25 +1859,42 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
     }
 
     if (tab === 'GAMEPLAY') {
-      if (action === 'UP') {
-        playTone(360, 480, 0.04, 0.025, 'square');
+      if (action === 'LEFT') {
+        playTone(340, 440, 0.035, 0.02, 'square');
         setSub((p) => (p - 1 + GAME_MODES.length) % GAME_MODES.length);
+      } else if (action === 'RIGHT') {
+        playTone(340, 440, 0.035, 0.02, 'square');
+        setSub((p) => (p + 1) % GAME_MODES.length);
+      } else if (action === 'UP') {
+        playTone(360, 480, 0.04, 0.025, 'square');
+        setSub((p) => (p - 2 + GAME_MODES.length) % GAME_MODES.length);
       } else if (action === 'DOWN') {
         playTone(360, 480, 0.04, 0.025, 'square');
-        setSub((p) => (p + 1) % GAME_MODES.length);
+        setSub((p) => (p + 2) % GAME_MODES.length);
       } else if (action === 'CONFIRM' || action === 'START') {
         const chosen = GAME_MODES[sub] ?? GAME_MODES[0];
+        if (DEMO_MODE && chosen.id !== DEMO_STARTER_MODE) {
+          soundEngine.playError();
+          showFlash('[FULL VERSION ONLY]');
+          return;
+        }
         playTone(620, 1240, 0.09, 0.045, 'triangle');
         triggerHaptic('dash', hapticsOn);
         onPlaySingleplayer(store, chosen.id);
       }
     } else if (tab === 'MISSIONS') {
-      if (action === 'UP') {
-        playTone(360, 480, 0.04, 0.025, 'square');
+      if (action === 'LEFT') {
+        playTone(340, 440, 0.035, 0.02, 'square');
         setSub((p) => (p - 1 + DAILY_MISSION_DEFS.length) % DAILY_MISSION_DEFS.length);
+      } else if (action === 'RIGHT') {
+        playTone(340, 440, 0.035, 0.02, 'square');
+        setSub((p) => (p + 1) % DAILY_MISSION_DEFS.length);
+      } else if (action === 'UP') {
+        playTone(360, 480, 0.04, 0.025, 'square');
+        setSub((p) => (p - 2 + DAILY_MISSION_DEFS.length) % DAILY_MISSION_DEFS.length);
       } else if (action === 'DOWN') {
         playTone(360, 480, 0.04, 0.025, 'square');
-        setSub((p) => (p + 1) % DAILY_MISSION_DEFS.length);
+        setSub((p) => (p + 2) % DAILY_MISSION_DEFS.length);
       } else if (action === 'CONFIRM') {
         claimMission(sub);
       }
@@ -1853,16 +1916,22 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
       }
     } else if (tab === 'UPGRADES') {
       const listLen = upgradeSubTab === 'WEAPONS' ? SUB_WEAPON_DEFS.length : HUB_UPGRADE_DEFS.length;
-      if (action === 'LEFT' || action === 'RIGHT' || action === 'LB' || action === 'RB') {
+      if (action === 'LB' || action === 'RB') {
         playTone(440, 660, 0.04, 0.025, 'triangle');
         setUpgradeSubTab((p) => (p === 'SYSTEMS' ? 'WEAPONS' : 'SYSTEMS'));
         setSub(0);
+      } else if (action === 'LEFT') {
+        playTone(340, 440, 0.035, 0.02, 'square');
+        setSub((p) => (p - 1 + listLen) % listLen);
+      } else if (action === 'RIGHT') {
+        playTone(340, 440, 0.035, 0.02, 'square');
+        setSub((p) => (p + 1) % listLen);
       } else if (action === 'UP') {
         playTone(360, 480, 0.04, 0.025, 'square');
-        setSub((p) => (p - 1 + listLen) % listLen);
+        setSub((p) => (p - 2 + listLen) % listLen);
       } else if (action === 'DOWN') {
         playTone(360, 480, 0.04, 0.025, 'square');
-        setSub((p) => (p + 1) % listLen);
+        setSub((p) => (p + 2) % listLen);
       } else if (action === 'CONFIRM') {
         if (upgradeSubTab === 'WEAPONS') buyOrEquipSubWeapon(sub);
         else buyUpgrade(sub);
@@ -1958,6 +2027,11 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
         setBestiaryFilter((prev) => (prev === 'BOSSES' ? 'ENEMIES' : 'BOSSES'));
         setSub(0);
       } else if ((action === 'CONFIRM' || action === 'START') && bestiaryFilter === 'BOSSES') {
+        if (DEMO_MODE) {
+          soundEngine.playError();
+          showFlash('[FULL VERSION ONLY]');
+          return;
+        }
         const boss = BOSS_ROSTER[Math.min(BOSS_ROSTER.length - 1, Math.max(0, sub))];
         if (boss) {
           playTone(620, 1240, 0.09, 0.045, 'triangle');
@@ -2474,124 +2548,148 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
 
           {/* 1B. GAMEPLAY MODE SELECT TAB */}
           {tab === 'GAMEPLAY' && (
-            <div className="relative flex h-[372px] flex-col px-[24px] pt-[10px]">
+            <div className="relative flex h-[372px] flex-col px-[18px] pt-[10px]">
               <div className="mb-[8px] flex items-center justify-between">
                 <PixelBitmapText
-                  text="CHOOSE COMBAT PROTOCOL"
+                  text={`MODES: ${DEMO_MODE ? 1 : GAME_MODES.length}/${GAME_MODES.length}`}
                   color="#91B4D2"
                   scale={1.45}
                   letterGap={1}
                 />
                 <span
                   style={{ fontFamily: '"DotGothic16", monospace' }}
-                  className="text-[10px] tracking-[0.08em] text-[#FFDC55]"
+                  className="text-[10px] tracking-[0.08em] text-[#FFD741]"
                 >
                   {getSkinById(store.selectedSkin).name} · {getSubWeaponById(store.selectedSubWeapon).name}
                 </span>
               </div>
 
-              <div className="flex flex-col gap-[6px]">
-                {GAME_MODES.map((modeSpec, idx) => {
-                  const active = idx === sub;
-                  const rec =
-                    modeSpec.id === 'daily-seed'
-                      ? store.dailyRecord?.dateKey === todayUtc
-                        ? store.dailyRecord
-                        : undefined
-                      : store.modeRecords?.[modeSpec.id];
-                  const bestLabel =
-                    rec && (rec.bestScore > 0 || rec.bestWave > 0)
-                      ? `BEST W${String(rec.bestWave).padStart(2, '0')} · ${rec.bestScore.toLocaleString()}`
-                      : modeSpec.id === 'daily-seed'
-                        ? `RESETS ${utcCountdown}`
-                        : 'NO RECORD YET';
-                  return (
-                    <button
-                      key={modeSpec.id}
-                      type="button"
-                      onMouseEnter={() => {
-                        if (sub !== idx) {
-                          playTone(340, 440, 0.03, 0.02, 'square');
-                          setSub(idx);
-                        }
-                      }}
-                      onClick={() => {
-                        playTone(620, 1240, 0.09, 0.045, 'triangle');
-                        onPlaySingleplayer(store, modeSpec.id);
-                      }}
-                      className={`relative flex h-[54px] w-full cursor-pointer items-center justify-between border px-[12px] text-left transition-colors ${
-                        active
-                          ? 'bg-[#0E2236]'
-                          : 'border-[#1C2A41] bg-[#0A0E18] hover:border-[#2882AF]'
-                      }`}
-                      style={active ? { borderColor: modeSpec.accentColor, borderWidth: 2 } : undefined}
-                    >
-                      {active && (
-                        <span
-                          className="absolute top-0 left-0 h-full w-[4px]"
-                          style={{ backgroundColor: modeSpec.accentColor }}
-                        />
-                      )}
-                      <div className="flex min-w-0 flex-col gap-[2px] pr-2">
-                        <div className="flex items-center gap-2">
-                          <PixelBitmapText
-                            text={modeSpec.name}
-                            color={active ? '#FFF56E' : '#DCE6F5'}
-                            scale={1.8}
-                            letterGap={1}
-                          />
+              <div className="min-h-0 flex-1 overflow-y-auto pr-[4px] [&::-webkit-scrollbar]:w-[4px] [&::-webkit-scrollbar-thumb]:bg-[#1C2C44]">
+                <div className="grid grid-cols-2 gap-[8px] pb-[10px]">
+                  {GAME_MODES.map((modeSpec, idx) => {
+                    const active = idx === sub;
+                    const demoLocked = DEMO_MODE && modeSpec.id !== DEMO_STARTER_MODE;
+                    const isPrimary = idx === 0;
+                    const rec =
+                      modeSpec.id === 'daily-seed'
+                        ? store.dailyRecord?.dateKey === todayUtc
+                          ? store.dailyRecord
+                          : undefined
+                        : store.modeRecords?.[modeSpec.id];
+                    const bestLabel =
+                      rec && (rec.bestScore > 0 || rec.bestWave > 0)
+                        ? `BEST W${String(rec.bestWave).padStart(2, '0')} · ${rec.bestScore.toLocaleString()}`
+                        : modeSpec.id === 'daily-seed'
+                          ? `RESET ${utcCountdown}`
+                          : modeSpec.crMultiplier;
+                    return (
+                      <button
+                        key={modeSpec.id}
+                        type="button"
+                        onMouseEnter={() => {
+                          if (sub !== idx) {
+                            playTone(340, 440, 0.03, 0.02, 'square');
+                            setSub(idx);
+                          }
+                        }}
+                        onClick={() => {
+                          if (demoLocked) {
+                            soundEngine.playError();
+                            showFlash('[FULL VERSION ONLY]');
+                            return;
+                          }
+                          playTone(620, 1240, 0.09, 0.045, 'triangle');
+                          onPlaySingleplayer(store, modeSpec.id);
+                        }}
+                        className={`relative flex h-[74px] items-center justify-between px-[10px] py-[6px] text-left transition-colors ${
+                          isPrimary ? 'col-span-2' : ''
+                        } ${
+                          demoLocked
+                            ? 'cursor-not-allowed bg-[#0B0910] opacity-80'
+                            : active
+                              ? 'cursor-pointer bg-[#0E2034]'
+                              : 'cursor-pointer bg-[#090D16] hover:bg-[#0D1626]'
+                        } ${
+                          active
+                            ? demoLocked
+                              ? 'border-2 border-[#FF6B8A]'
+                              : 'border-2 border-[#46EBFF]'
+                            : demoLocked
+                              ? 'border border-[#3B2430]'
+                              : 'border border-[#1C2A41]'
+                        }`}
+                      >
+                        <div className="flex min-w-0 flex-1 flex-col gap-[3px] pr-2">
                           <span
                             style={{
-                              fontFamily: '"DotGothic16", monospace',
-                              color: modeSpec.accentColor,
-                              borderColor: `${modeSpec.accentColor}66`,
+                              fontFamily: '"Jersey 10", monospace',
+                              color: demoLocked
+                                ? '#B79CAE'
+                                : active
+                                  ? '#FFF564'
+                                  : '#FFFFFF',
                             }}
-                            className="border bg-[#060912] px-1.5 py-[1px] text-[8px] tracking-[0.1em]"
+                            className="truncate text-[16px] leading-none tracking-[0.07em]"
                           >
-                            {modeSpec.tag}
+                            {modeSpec.name}
                           </span>
+                          <span
+                            style={{ fontFamily: '"DotGothic16", monospace' }}
+                            className="truncate text-[9px] text-[#8CA5C3]"
+                          >
+                            {modeSpec.subtitle}
+                          </span>
+                          <div className="mt-[2px] flex items-center gap-[6px]">
+                            <div className="h-[4px] flex-1 bg-[#121826]">
+                              <div
+                                className="h-full"
+                                style={{
+                                  width: demoLocked ? '0%' : '100%',
+                                  backgroundColor: modeSpec.accentColor,
+                                }}
+                              />
+                            </div>
+                            <span
+                              style={{
+                                fontFamily: '"DotGothic16", monospace',
+                                color: demoLocked ? '#FF9CB0' : '#A0B9D2',
+                              }}
+                              className="shrink-0 text-[8px] tracking-[0.04em] tabular-nums"
+                            >
+                              {demoLocked ? '[FULL VERSION ONLY]' : bestLabel}
+                            </span>
+                          </div>
                         </div>
-                        <span
-                          style={{ fontFamily: '"DotGothic16", monospace' }}
-                          className="truncate text-[9px] tracking-[0.06em] text-[#91B4D2]"
-                        >
-                          {modeSpec.subtitle} · <span className="text-[#647B97]">{modeSpec.rules}</span>
-                        </span>
-                      </div>
 
-                      <div className="flex shrink-0 flex-col items-end gap-[3px]">
-                        <span
-                          style={{
-                            fontFamily: '"DotGothic16", monospace',
-                            color: modeSpec.id === 'glass-cannon' ? '#FF82A9' : '#FFD741',
-                          }}
-                          className="border border-[#FFD741]/40 bg-[#1B150A] px-2 py-[1px] text-[9px] tracking-[0.08em]"
+                        <div
+                          className={`flex h-[28px] w-[72px] shrink-0 items-center justify-center border ${
+                            demoLocked
+                              ? 'border-[#572838] bg-[#1C0C14]'
+                              : active
+                                ? 'border-[#50F582] bg-[#16412D]'
+                                : 'border-[#2882AF] bg-[#0C232A]'
+                          }`}
                         >
-                          {modeSpec.crMultiplier}
-                        </span>
-                        <span
-                          style={{ fontFamily: '"DotGothic16", monospace' }}
-                          className="text-[9px] tracking-[0.06em] text-[#8FA8C8] tabular-nums"
-                        >
-                          {bestLabel}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
+                          <PixelBitmapText
+                            text={demoLocked ? 'LOCKED' : 'DEPLOY'}
+                            color={demoLocked ? '#FF8AA2' : active ? '#82FFAF' : '#46F0FF'}
+                            scale={1.3}
+                            letterGap={1}
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div className="mt-auto flex w-full items-center justify-between pb-[12px]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playTone(260, 180, 0.05, 0.03, 'square');
-                    setTab('HUB');
-                  }}
-                  className="cursor-pointer opacity-80 hover:opacity-100"
-                >
-                  <PixelBitmapText text="[ESC] BACK" color="#788CA5" scale={1.4} letterGap={1} />
-                </button>
+              <div className="flex w-full items-center justify-between pb-[10px] pt-[6px]">
+                <PixelBitmapText
+                  text="[ENTER / CLICK] DEPLOY MODE"
+                  color="#788CA5"
+                  scale={1.45}
+                  letterGap={1}
+                />
                 <button
                   type="button"
                   onClick={() => {
@@ -2601,110 +2699,131 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                     setSub(0);
                   }}
                   style={{ fontFamily: '"DotGothic16", monospace' }}
-                  className="cursor-pointer whitespace-nowrap border border-[#FFD741]/60 bg-[#1B1306] px-2.5 py-0.5 text-[10px] tracking-[0.1em] text-[#FFD741] hover:border-[#FFD741]"
+                  className="cursor-pointer whitespace-nowrap border border-[#FFD741]/60 bg-[#1B1306] px-2 py-0.5 text-[9px] tracking-[0.08em] text-[#FFD741] hover:border-[#FFD741]"
                 >
-                  BOSS ARCHIVE & PRACTICE
+                  BOSS ARCHIVE
                 </button>
-                <PixelBitmapText
-                  text="[ENTER] DEPLOY"
-                  color="#788CA5"
-                  scale={1.4}
-                  letterGap={1}
-                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTone(260, 180, 0.05, 0.03, 'square');
+                    setTab('HUB');
+                  }}
+                  className="cursor-pointer bg-[#0E1626] px-2 py-1 hover:bg-[#172640]"
+                >
+                  <PixelBitmapText text="[X] BACK" color="#8CC3E1" scale={1.5} letterGap={1} />
+                </button>
               </div>
             </div>
           )}
 
           {/* 2. MISSIONS TAB */}
           {tab === 'MISSIONS' && (
-            <div className="relative flex h-[372px] flex-col px-[24px] pt-[10px]">
-              <div className="mb-[8px]">
+            <div className="relative flex h-[372px] flex-col px-[18px] pt-[10px]">
+              <div className="mb-[8px] flex items-center justify-between">
                 <PixelBitmapText
-                  text={`DAILY ROTATION // RESETS IN: ${utcCountdown}`}
+                  text={`CLAIMED: ${DAILY_MISSION_DEFS.filter((m) => store.missions.claimed[m.id]).length}/${DAILY_MISSION_DEFS.length}`}
                   color="#91B4D2"
-                  scale={1.5}
+                  scale={1.45}
                   letterGap={1}
                 />
+                <span
+                  style={{ fontFamily: '"DotGothic16", monospace' }}
+                  className="text-[10px] tracking-[0.08em] text-[#FFD741]"
+                >
+                  RESETS IN {utcCountdown}
+                </span>
               </div>
 
-              <div className="flex flex-col gap-[10px]">
-                {DAILY_MISSION_DEFS.map((m, idx) => {
-                  const prog = Math.min(m.target, store.missions[m.progKey]);
-                  const isDone = store.missions.claimed[m.id];
-                  const canClaim = prog >= m.target && !isDone;
-                  const active = idx === sub;
+              <div className="min-h-0 flex-1 overflow-y-auto pr-[4px] [&::-webkit-scrollbar]:w-[4px] [&::-webkit-scrollbar-thumb]:bg-[#1C2C44]">
+                <div className="grid grid-cols-2 gap-[8px] pb-[10px]">
+                  {DAILY_MISSION_DEFS.map((m, idx) => {
+                    const prog = Math.min(m.target, store.missions[m.progKey]);
+                    const isDone = store.missions.claimed[m.id];
+                    const canClaim = prog >= m.target && !isDone;
+                    const active = idx === sub;
+                    const accent = canClaim ? '#FFD741' : '#46EBFF';
 
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onMouseEnter={() => {
-                        if (sub !== idx) setSub(idx);
-                      }}
-                      onClick={() => claimMission(idx)}
-                      className={`relative flex h-[78px] w-[490px] cursor-pointer items-center justify-between px-[16px] text-left ${
-                        active ? 'bg-[#0E2034]' : 'bg-[#090D16]'
-                      } ${
-                        canClaim
-                          ? 'border-2 border-[#FFD741]'
-                          : active
-                          ? 'border-2 border-[#46EBFF]'
-                          : 'border border-[#1C2A41]'
-                      }`}
-                    >
-                      <div className="flex flex-col justify-between gap-[6px]">
-                        <PixelBitmapText
-                          text={m.title}
-                          color={canClaim ? '#FFF564' : '#FFFFFF'}
-                          scale={2}
-                          letterGap={1}
-                        />
-                        <PixelBitmapText text={m.desc} color="#8CA5C3" scale={1.4} letterGap={1} />
-                        <div className="mt-[2px] flex items-center gap-[10px]">
-                          <div className="h-[6px] w-[280px] bg-[#121826]">
-                            <div
-                              className="h-full transition-all"
-                              style={{
-                                width: `${Math.min(100, (prog / m.target) * 100)}%`,
-                                backgroundColor: canClaim ? '#FFD741' : '#3CEBFF',
-                              }}
-                            />
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onMouseEnter={() => {
+                          if (sub !== idx) setSub(idx);
+                        }}
+                        onClick={() => claimMission(idx)}
+                        className={`relative flex h-[66px] cursor-pointer items-center justify-between px-[10px] py-[6px] text-left transition-colors ${
+                          active ? 'bg-[#0E2034]' : 'bg-[#090D16]'
+                        } ${
+                          canClaim
+                            ? 'border-2 border-[#FFD741]'
+                            : active
+                            ? 'border-2 border-[#46EBFF]'
+                            : 'border border-[#1C2A41]'
+                        }`}
+                      >
+                        <div className="flex min-w-0 flex-1 flex-col gap-[3px] pr-2">
+                          <span
+                            style={{
+                              fontFamily: '"Jersey 10", monospace',
+                              color: canClaim ? '#FFF564' : isDone ? accent : '#FFFFFF',
+                            }}
+                            className="truncate text-[16px] leading-none tracking-[0.08em]"
+                          >
+                            {m.title}
+                          </span>
+                          <span
+                            style={{ fontFamily: '"DotGothic16", monospace' }}
+                            className="truncate text-[9px] text-[#8CA5C3]"
+                          >
+                            {m.desc}
+                          </span>
+                          <div className="mt-[2px] flex items-center gap-[6px]">
+                            <div className="h-[4px] flex-1 bg-[#121826]">
+                              <div
+                                className="h-full"
+                                style={{
+                                  width: `${Math.min(100, Math.round((prog / m.target) * 100))}%`,
+                                  backgroundColor: isDone ? '#46F0FF' : accent,
+                                }}
+                              />
+                            </div>
+                            <span
+                              style={{ fontFamily: '"DotGothic16", monospace' }}
+                              className="text-[9px] text-[#A0B9D2] tabular-nums"
+                            >
+                              {prog}/{m.target}
+                            </span>
                           </div>
+                        </div>
+
+                        <div
+                          className={`flex h-[28px] w-[72px] shrink-0 items-center justify-center border ${
+                            canClaim
+                              ? 'border-[#50F582] bg-[#16412D]'
+                              : isDone
+                              ? 'border-[#2882AF] bg-[#0C232A]'
+                              : 'border-[#2D374B] bg-[#0E1420]'
+                          }`}
+                        >
                           <PixelBitmapText
-                            text={`${prog}/${m.target}`}
-                            color="#A0B9D2"
-                            scale={1.4}
+                            text={isDone ? 'CLAIMED' : `+${m.reward}`}
+                            color={isDone ? '#46F0FF' : canClaim ? '#82FFAF' : '#A0B4CD'}
+                            scale={1.3}
                             letterGap={1}
                           />
                         </div>
-                      </div>
-
-                      <div
-                        className={`flex h-[34px] w-[115px] shrink-0 items-center justify-center border ${
-                          canClaim
-                            ? 'border-[#50F582] bg-[#16412D]'
-                            : isDone
-                            ? 'border-[#2D374B] bg-[#121620]'
-                            : 'border-[#2D374B] bg-[#0E1420]'
-                        }`}
-                      >
-                        <PixelBitmapText
-                          text={isDone ? 'CLAIMED' : `+${m.reward} CR`}
-                          color={isDone ? '#788296' : canClaim ? '#82FFAF' : '#A0B4CD'}
-                          scale={1.8}
-                          letterGap={1}
-                        />
-                      </div>
-                    </button>
-                  );
-                })}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div className="mt-auto flex w-full items-center justify-between pb-[12px]">
+              <div className="flex w-full items-center justify-between pb-[10px] pt-[6px]">
                 <PixelBitmapText
-                  text="[ENTER / CLICK] CLAIM CONTRACT"
+                  text="[ENTER / CLICK] CLAIM CONTRACT CR"
                   color="#788CA5"
-                  scale={1.6}
+                  scale={1.5}
                   letterGap={1}
                 />
                 <button
@@ -2715,7 +2834,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                   }}
                   className="cursor-pointer bg-[#0E1626] px-2 py-1 hover:bg-[#172640]"
                 >
-                  <PixelBitmapText text="[X] BACK" color="#8CC3E1" scale={1.6} letterGap={1} />
+                  <PixelBitmapText text="[X] BACK" color="#8CC3E1" scale={1.5} letterGap={1} />
                 </button>
               </div>
             </div>
@@ -2848,9 +2967,30 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
 
           {/* 3. UPGRADES TAB (SYSTEMS + SECONDARY WEAPON MODULES) */}
           {tab === 'UPGRADES' && (
-            <div className="relative flex h-[372px] flex-col items-center px-[28px] pt-[10px]">
+            <div className="relative flex h-[372px] flex-col px-[18px] pt-[10px]">
+              <div className="mb-[8px] flex items-center justify-between">
+                <PixelBitmapText
+                  text={
+                    upgradeSubTab === 'SYSTEMS'
+                      ? `RANKS: ${HUB_UPGRADE_DEFS.reduce((acc, u) => acc + store.upgrades[u.id], 0)}/${HUB_UPGRADE_DEFS.reduce((acc, u) => acc + u.maxRank, 0)}`
+                      : `OWNED: ${SUB_WEAPON_DEFS.filter((w) => w.cost === 0 || store.unlockedSubWeapons.includes(w.id)).length}/${SUB_WEAPON_DEFS.length}`
+                  }
+                  color="#91B4D2"
+                  scale={1.45}
+                  letterGap={1}
+                />
+                <span
+                  style={{ fontFamily: '"DotGothic16", monospace' }}
+                  className="text-[10px] tracking-[0.08em] text-[#FFD741]"
+                >
+                  {upgradeSubTab === 'SYSTEMS'
+                    ? 'PERMANENT SHIP SYSTEMS'
+                    : 'SECONDARY WEAPON MODULES'}
+                </span>
+              </div>
+
               {/* Sub-tab selector */}
-              <div className="mb-[10px] flex w-[480px] items-center justify-between gap-[10px]">
+              <div className="mb-[8px] flex w-full items-center gap-[8px]">
                 {(
                   [
                     { key: 'SYSTEMS', label: 'SHIP SYSTEMS' },
@@ -2867,16 +3007,16 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                         setUpgradeSubTab(st.key);
                         setSub(0);
                       }}
-                      className={`flex h-[28px] flex-1 cursor-pointer items-center justify-center ${
+                      className={`flex h-[26px] flex-1 cursor-pointer items-center justify-center ${
                         isAct
                           ? 'border-[1.5px] border-[#46EBFF] bg-[#10283E]'
-                          : 'border-[1.5px] border-[#1C2C44] bg-[#0A0E18] hover:border-[#2882AF]'
+                          : 'border border-[#1C2C44] bg-[#0A0E18] hover:border-[#2882AF]'
                       }`}
                     >
                       <PixelBitmapText
                         text={st.label}
                         color={isAct ? '#FFF56E' : '#8296AF'}
-                        scale={1.55}
+                        scale={1.4}
                         letterGap={1}
                       />
                     </button>
@@ -2884,163 +3024,182 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                 })}
               </div>
 
-              {upgradeSubTab === 'SYSTEMS' ? (
-                <div className="flex flex-col gap-[8px]">
-                  {HUB_UPGRADE_DEFS.map((upg, idx) => {
-                    const active = idx === sub;
-                    const curRank = store.upgrades[upg.id];
-                    const isMax = curRank >= upg.maxRank;
-                    const nextCost = isMax ? 0 : upg.costs[curRank];
+              <div className="min-h-0 flex-1 overflow-y-auto pr-[4px] [&::-webkit-scrollbar]:w-[4px] [&::-webkit-scrollbar-thumb]:bg-[#1C2C44]">
+                {upgradeSubTab === 'SYSTEMS' ? (
+                  <div className="grid grid-cols-2 gap-[8px] pb-[10px]">
+                    {HUB_UPGRADE_DEFS.map((upg, idx) => {
+                      const active = idx === sub;
+                      const curRank = store.upgrades[upg.id];
+                      const isMax = curRank >= upg.maxRank;
+                      const nextCost = isMax ? 0 : upg.costs[curRank];
+                      const canBuy = !isMax && store.coins >= nextCost;
 
-                    return (
-                      <button
-                        key={upg.id}
-                        type="button"
-                        onMouseEnter={() => {
-                          if (sub !== idx) setSub(idx);
-                        }}
-                        onClick={() => {
-                          setSub(idx);
-                          buyUpgrade(idx);
-                        }}
-                        className={`flex h-[54px] w-[480px] cursor-pointer items-center justify-between px-[16px] text-left ${
-                          active
-                            ? 'border-2 border-[#46EBFF] bg-[#0E2034]'
-                            : 'border border-[#1C2A41] bg-[#0A0E18]'
-                        }`}
-                      >
-                        <div className="flex flex-col gap-[4px]">
-                          <div className="flex items-center gap-[10px]">
-                            <PixelBitmapText
-                              text={upg.title}
-                              color={active ? '#FFF56E' : '#FFFFFF'}
-                              scale={1.85}
-                              letterGap={1}
-                            />
-                            <PixelBitmapText
-                              text={`RNK ${curRank}/${upg.maxRank}`}
-                              color="#46EBFF"
-                              scale={1.35}
-                              letterGap={1}
-                            />
-                          </div>
-                          <PixelBitmapText text={upg.desc} color="#829BB9" scale={1.35} letterGap={1} />
-                        </div>
-
-                        <div
-                          className={`flex h-[30px] w-[130px] shrink-0 items-center justify-center border ${
-                            isMax
-                              ? 'border-[#374155] bg-[#181C2A]'
-                              : store.coins >= nextCost
-                              ? 'border-[#46EB8C] bg-[#12382A]'
-                              : 'border-[#574B28] bg-[#181512]'
+                      return (
+                        <button
+                          key={upg.id}
+                          type="button"
+                          onMouseEnter={() => {
+                            if (sub !== idx) setSub(idx);
+                          }}
+                          onClick={() => {
+                            setSub(idx);
+                            buyUpgrade(idx);
+                          }}
+                          className={`relative flex h-[66px] cursor-pointer items-center justify-between px-[10px] py-[6px] text-left transition-colors ${
+                            active ? 'bg-[#0E2034]' : 'bg-[#090D16]'
+                          } ${
+                            canBuy
+                              ? 'border-2 border-[#FFD741]'
+                              : active
+                              ? 'border-2 border-[#46EBFF]'
+                              : 'border border-[#1C2A41]'
                           }`}
                         >
-                          <PixelBitmapText
-                            text={isMax ? 'MAX RANK' : `${nextCost} CR`}
-                            color={
-                              isMax
-                                ? '#8C96AA'
-                                : store.coins >= nextCost
-                                ? '#78FFAA'
-                                : '#FFD741'
-                            }
-                            scale={1.7}
-                            letterGap={1}
-                          />
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="flex flex-col gap-[8px]">
-                  {SUB_WEAPON_DEFS.map((wep, idx) => {
-                    const active = idx === sub;
-                    const isOwned = wep.cost === 0 || store.unlockedSubWeapons.includes(wep.id);
-                    const isEquipped = store.selectedSubWeapon === wep.id;
-
-                    return (
-                      <button
-                        key={wep.id}
-                        type="button"
-                        onMouseEnter={() => {
-                          if (sub !== idx) setSub(idx);
-                        }}
-                        onClick={() => {
-                          setSub(idx);
-                          buyOrEquipSubWeapon(idx);
-                        }}
-                        className={`flex h-[54px] w-[480px] cursor-pointer items-center justify-between px-[16px] text-left ${
-                          active
-                            ? 'border-2 border-[#46EBFF] bg-[#0E2034]'
-                            : isEquipped
-                            ? 'border border-[#46F0DC] bg-[#0B1826]'
-                            : 'border border-[#1C2A41] bg-[#0A0E18]'
-                        }`}
-                      >
-                        <div className="flex flex-col gap-[4px] pr-2">
-                          <div className="flex items-center gap-[8px]">
-                            <PixelBitmapText
-                              text={wep.name}
-                              color={active ? '#FFF56E' : '#FFFFFF'}
-                              scale={1.8}
-                              letterGap={1}
-                            />
+                          <div className="flex min-w-0 flex-1 flex-col gap-[3px] pr-2">
                             <span
                               style={{
-                                fontFamily: '"DotGothic16", monospace',
-                                color: wep.color,
-                                borderColor: `${wep.color}66`,
+                                fontFamily: '"Jersey 10", monospace',
+                                color: canBuy ? '#FFF564' : isMax ? '#46F0FF' : '#FFFFFF',
                               }}
-                              className="border bg-[#060912] px-1.5 text-[9px]"
+                              className="truncate text-[16px] leading-none tracking-[0.08em]"
                             >
-                              {wep.tag}
+                              {upg.title}
                             </span>
+                            <span
+                              style={{ fontFamily: '"DotGothic16", monospace' }}
+                              className="truncate text-[9px] text-[#8CA5C3]"
+                            >
+                              {upg.desc}
+                            </span>
+                            <div className="mt-[2px] flex items-center gap-[6px]">
+                              <div className="h-[4px] flex-1 bg-[#121826]">
+                                <div
+                                  className="h-full"
+                                  style={{
+                                    width: `${Math.min(100, Math.round((curRank / upg.maxRank) * 100))}%`,
+                                    backgroundColor: canBuy ? '#FFD741' : '#46F0FF',
+                                  }}
+                                />
+                              </div>
+                              <span
+                                style={{ fontFamily: '"DotGothic16", monospace' }}
+                                className="text-[9px] text-[#A0B9D2] tabular-nums"
+                              >
+                                {curRank}/{upg.maxRank}
+                              </span>
+                            </div>
                           </div>
-                          <span
-                            style={{ fontFamily: '"DotGothic16", monospace' }}
-                            className="text-[10px] text-[#829BB9]"
-                          >
-                            {wep.desc}
-                          </span>
-                        </div>
 
-                        <div
-                          className={`flex h-[30px] w-[130px] shrink-0 items-center justify-center border ${
-                            isEquipped
-                              ? 'border-[#46F0DC] bg-[#12343E]'
-                              : isOwned
-                              ? 'border-[#50F582] bg-[#12382A]'
-                              : store.coins >= wep.cost
-                              ? 'border-[#46EB8C] bg-[#12382A]'
-                              : 'border-[#574B28] bg-[#181512]'
+                          <div
+                            className={`flex h-[28px] w-[72px] shrink-0 items-center justify-center border ${
+                              canBuy
+                                ? 'border-[#50F582] bg-[#16412D]'
+                                : isMax
+                                ? 'border-[#2882AF] bg-[#0C232A]'
+                                : 'border-[#2D374B] bg-[#0E1420]'
+                            }`}
+                          >
+                            <PixelBitmapText
+                              text={isMax ? 'MAXED' : `${nextCost}`}
+                              color={isMax ? '#46F0FF' : canBuy ? '#82FFAF' : '#A0B4CD'}
+                              scale={1.3}
+                              letterGap={1}
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-[8px] pb-[10px]">
+                    {SUB_WEAPON_DEFS.map((wep, idx) => {
+                      const active = idx === sub;
+                      const isOwned = wep.cost === 0 || store.unlockedSubWeapons.includes(wep.id);
+                      const isEquipped = store.selectedSubWeapon === wep.id;
+                      const canBuy = !isOwned && store.coins >= wep.cost;
+
+                      return (
+                        <button
+                          key={wep.id}
+                          type="button"
+                          onMouseEnter={() => {
+                            if (sub !== idx) setSub(idx);
+                          }}
+                          onClick={() => {
+                            setSub(idx);
+                            buyOrEquipSubWeapon(idx);
+                          }}
+                          className={`relative flex h-[66px] cursor-pointer items-center justify-between px-[10px] py-[6px] text-left transition-colors ${
+                            active ? 'bg-[#0E2034]' : 'bg-[#090D16]'
+                          } ${
+                            canBuy
+                              ? 'border-2 border-[#FFD741]'
+                              : active
+                              ? 'border-2 border-[#46EBFF]'
+                              : 'border border-[#1C2A41]'
                           }`}
                         >
-                          <PixelBitmapText
-                            text={isEquipped ? 'EQUIPPED' : isOwned ? 'EQUIP' : `${wep.cost} CR`}
-                            color={
-                              isEquipped
-                                ? '#82FFEB'
-                                : isOwned
-                                ? '#78FFAA'
-                                : store.coins >= wep.cost
-                                ? '#78FFAA'
-                                : '#FFD741'
-                            }
-                            scale={1.6}
-                            letterGap={1}
-                          />
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+                          <div className="flex min-w-0 flex-1 flex-col gap-[3px] pr-2">
+                            <span
+                              style={{
+                                fontFamily: '"Jersey 10", monospace',
+                                color: canBuy ? '#FFF564' : isEquipped ? wep.color : '#FFFFFF',
+                              }}
+                              className="truncate text-[16px] leading-none tracking-[0.08em]"
+                            >
+                              {wep.name}
+                            </span>
+                            <span
+                              style={{ fontFamily: '"DotGothic16", monospace' }}
+                              className="truncate text-[9px] text-[#8CA5C3]"
+                            >
+                              {wep.desc}
+                            </span>
+                            <div className="mt-[2px] flex items-center gap-[6px]">
+                              <div className="h-[4px] flex-1 bg-[#121826]">
+                                <div
+                                  className="h-full"
+                                  style={{
+                                    width: isOwned ? '100%' : '0%',
+                                    backgroundColor: isEquipped ? '#46F0FF' : wep.color,
+                                  }}
+                                />
+                              </div>
+                              <span
+                                style={{ fontFamily: '"DotGothic16", monospace', color: wep.color }}
+                                className="text-[9px] uppercase"
+                              >
+                                {wep.tag}
+                              </span>
+                            </div>
+                          </div>
 
-              <div className="mt-auto flex w-full items-center justify-between pb-[10px]">
+                          <div
+                            className={`flex h-[28px] w-[72px] shrink-0 items-center justify-center border ${
+                              isEquipped
+                                ? 'border-[#2882AF] bg-[#0C232A]'
+                                : isOwned || canBuy
+                                ? 'border-[#50F582] bg-[#16412D]'
+                                : 'border-[#2D374B] bg-[#0E1420]'
+                            }`}
+                          >
+                            <PixelBitmapText
+                              text={isEquipped ? 'EQUIPPED' : isOwned ? 'EQUIP' : `${wep.cost}`}
+                              color={isEquipped ? '#46F0FF' : isOwned || canBuy ? '#82FFAF' : '#A0B4CD'}
+                              scale={1.3}
+                              letterGap={1}
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex w-full items-center justify-between pb-[10px] pt-[6px]">
                 <PixelBitmapText
-                  text="[A/D] TAB   [ENTER / CLICK] ACTION"
+                  text="[Q/E] TAB   [ENTER / CLICK] ACTION"
                   color="#788CA5"
                   scale={1.5}
                   letterGap={1}
@@ -3065,7 +3224,26 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
           {tab === 'LEADERBOARDS' && (
             <div className="relative flex h-[372px] flex-col px-[18px] pt-[10px]">
               {/* 3 Leaderboard Mode Tabs */}
-              <div className="flex items-center justify-between gap-[6px]">
+              <div className="mb-[8px] flex items-center justify-between">
+                <PixelBitmapText
+                  text={`RANK: ${myLbRank ? `#${myLbRank}` : 'UNRANKED'}`}
+                  color="#91B4D2"
+                  scale={1.45}
+                  letterGap={1}
+                />
+                <span
+                  style={{ fontFamily: '"DotGothic16", monospace' }}
+                  className="text-[10px] tracking-[0.08em] text-[#FFD741]"
+                >
+                  {bMode === 'DAILY'
+                    ? `${todayUtc} · ${utcCountdown}`
+                    : bMode === 'WAVE'
+                      ? 'DEEPEST SECTOR RUNS'
+                      : 'GLOBAL TOP 100 PILOTS'}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-[8px]">
                 {(
                   [
                     { key: 'SCORE', label: 'TOP 100' },
@@ -3083,16 +3261,16 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                         setBMode(m.key);
                         setLbPage(1);
                       }}
-                      className={`flex h-[28px] flex-1 cursor-pointer items-center justify-center ${
+                      className={`flex h-[26px] flex-1 cursor-pointer items-center justify-center ${
                         active
                           ? 'border-[1.5px] border-[#46EBFF] bg-[#10283E]'
-                          : 'border-[1.5px] border-[#1C2C44] bg-[#0A0E18] hover:border-[#2882AF]'
+                          : 'border border-[#1C2C44] bg-[#0A0E18] hover:border-[#2882AF]'
                       }`}
                     >
                       <PixelBitmapText
                         text={m.label}
-                        color={active ? '#FFFFFF' : '#8296AF'}
-                        scale={1.55}
+                        color={active ? '#FFF56E' : '#8296AF'}
+                        scale={1.4}
                         letterGap={1}
                       />
                     </button>
@@ -3100,14 +3278,8 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                 })}
               </div>
 
-              <div className="mt-[8px] mb-[6px] flex items-center justify-between gap-2 px-[4px]">
+              <div className="mt-[8px] mb-[6px] flex items-center justify-between gap-2 px-[2px]">
                 <div className="flex items-center gap-2">
-                  <PixelBitmapText
-                    text={`YOUR RANK: ${myLbRank ? `#${myLbRank}` : 'UNRANKED'}`}
-                    color="#FFD741"
-                    scale={1.65}
-                    letterGap={1}
-                  />
                   {editingCallsign ? (
                     <div className="flex items-center gap-1">
                       <input
@@ -3191,49 +3363,49 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
               </div>
 
               {/* 8 Rows Table */}
-              <div className="flex flex-col gap-[4px]">
-                {lbSlice.length === 0 ? (
-                  <div className="flex h-[200px] items-center justify-center">
-                    <PixelBitmapText text="NO RECORDS YET" color="#FFFFFF" scale={2} letterGap={1} />
-                  </div>
-                ) : (
-                  lbSlice.map((it, idx) => {
-                    const col = rankColor(it.rank, it.isPlayer);
-                    return (
-                      <div
-                        key={`${bMode}-${it.rank}-${it.name}`}
-                        className={`flex h-[24px] w-[500px] items-center justify-between px-[10px] ${
-                          it.isPlayer
-                            ? 'bg-[#0E2234]'
-                            : idx % 2 === 0
-                            ? 'bg-[#0B101C]'
-                            : 'bg-[#080B14]'
-                        }`}
-                      >
-                        <div className="flex items-center gap-[14px]">
-                          <div className="w-[46px]">
-                            <PixelBitmapText text={`#${it.rank}`} color={col} scale={1.7} letterGap={1} />
-                          </div>
-                          <div className="w-[20px]">
-                            {it.isPlayer ? <PixelCrownIcon /> : null}
+              <div className="min-h-0 flex-1 overflow-y-auto pr-[4px] [&::-webkit-scrollbar]:w-[4px] [&::-webkit-scrollbar-thumb]:bg-[#1C2C44]">
+                <div className="flex flex-col gap-[4px] pb-[6px]">
+                  {lbSlice.length === 0 ? (
+                    <div className="flex h-[170px] items-center justify-center border border-[#1C2A41] bg-[#090D16]">
+                      <PixelBitmapText text="NO RECORDS YET" color="#FFFFFF" scale={1.8} letterGap={1} />
+                    </div>
+                  ) : (
+                    lbSlice.map((it) => {
+                      const col = rankColor(it.rank, it.isPlayer);
+                      return (
+                        <div
+                          key={`${bMode}-${it.rank}-${it.name}`}
+                          className={`flex h-[26px] w-full items-center justify-between border px-[10px] ${
+                            it.isPlayer
+                              ? 'border-[#46EBFF] bg-[#0E2034]'
+                              : 'border-[#1C2A41] bg-[#090D16]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-[12px]">
+                            <div className="w-[44px]">
+                              <PixelBitmapText text={`#${it.rank}`} color={col} scale={1.55} letterGap={1} />
+                            </div>
+                            <div className="w-[18px]">
+                              {it.isPlayer ? <PixelCrownIcon /> : null}
+                            </div>
+                            <PixelBitmapText
+                              text={trimName(it.name, 14)}
+                              color={col}
+                              scale={1.55}
+                              letterGap={1}
+                            />
                           </div>
                           <PixelBitmapText
-                            text={trimName(it.name, 14)}
+                            text={it.valStr}
                             color={col}
-                            scale={1.7}
+                            scale={1.55}
                             letterGap={1}
                           />
                         </div>
-                        <PixelBitmapText
-                          text={it.valStr}
-                          color={col}
-                          scale={1.7}
-                          letterGap={1}
-                        />
-                      </div>
-                    );
-                  })
-                )}
+                      );
+                    })
+                  )}
+                </div>
               </div>
 
               {/* Pagination Footer */}
@@ -3282,21 +3454,40 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
 
           {/* 6. SKINS TAB (4x2 Matrix Left + Inspection Bay Right) */}
           {tab === 'SKINS' && (
-            <div className="relative flex h-[372px] flex-col px-[14px] pt-[10px]">
+            <div className="relative flex h-[372px] flex-col px-[18px] pt-[10px]">
+              <div className="mb-[8px] flex items-center justify-between">
+                <PixelBitmapText
+                  text={`SHIPS: ${DEMO_MODE ? 1 : store.unlockedSkins.length}/${SHIP_SKINS.length}`}
+                  color="#91B4D2"
+                  scale={1.45}
+                  letterGap={1}
+                />
+                <span
+                  style={{ fontFamily: '"DotGothic16", monospace' }}
+                  className="text-[10px] tracking-[0.08em] text-[#FFD741]"
+                >
+                  {DEMO_MODE ? 'DEMO STARTER: VANGUARD' : 'SELECT OR CUSTOMIZE STARFIGHTER'}
+                </span>
+              </div>
+
               <div className="flex gap-[8px]">
-                {/* Left 4x2 Paginated Grid (280x290) */}
-                <div className="relative flex h-[290px] w-[280px] flex-col justify-between border border-[#1E3C5A] bg-[#080B14] p-[10px]">
+                {/* Left 4x2 Paginated Grid (280x286) */}
+                <div className="relative flex h-[286px] w-[280px] flex-col justify-between border border-[#1C2A41] bg-[#090D16] p-[10px]">
                   <div className="grid grid-cols-4 gap-x-[7px] gap-y-[10px]">
                     {pageSkins.map((sk, idx) => {
                       const absIdx = startSkinIdx + idx;
+                      const demoLocked = DEMO_MODE && sk.id !== DEMO_STARTER_SHIP_ID;
                       const isOwned =
-                        (!sk.weeklyExclusive && sk.price === 0) ||
-                        store.unlockedSkins.includes(sk.id);
-                      const isEquipped = store.selectedSkin === sk.id;
+                        !demoLocked &&
+                        ((!sk.weeklyExclusive && sk.price === 0) ||
+                          store.unlockedSkins.includes(sk.id));
+                      const isEquipped = !demoLocked && store.selectedSkin === sk.id;
                       const isSelected = clampedSubSkin === absIdx;
                       const isTribute = Boolean(sk.tribute);
 
-                      const tagTxt = isEquipped
+                      const tagTxt = demoLocked
+                        ? 'LOCK'
+                        : isEquipped
                         ? 'EQ'
                         : isTribute
                         ? 'LEGEND'
@@ -3308,7 +3499,9 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                         ? `${Math.floor(sk.price / 1000)}K`
                         : String(sk.price);
 
-                      const tagCol = isEquipped
+                      const tagCol = demoLocked
+                        ? '#FF8AA2'
+                        : isEquipped
                         ? '#3CEBFF'
                         : isOwned
                         ? '#50F58C'
@@ -3322,9 +3515,13 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                             playTone(340, 440, 0.035, 0.02, 'square');
                             setSub(absIdx);
                           }}
-                          className={`flex h-[112px] w-[60px] cursor-pointer flex-col items-center justify-between px-[4px] py-[8px] ${
+                          className={`relative flex h-[112px] w-[60px] cursor-pointer flex-col items-center justify-between px-[4px] py-[8px] ${
                             isSelected
-                              ? 'border-2 border-[#FFE155] bg-[#122A44]'
+                              ? demoLocked
+                                ? 'border-2 border-[#FF6B8A] bg-[#210D17]'
+                                : 'border-2 border-[#FFE155] bg-[#122A44]'
+                              : demoLocked
+                              ? 'border border-[#3B2430] bg-[#09080E] opacity-75 hover:border-[#784359]'
                               : isTribute
                               ? 'border border-[#FFD741] bg-[#0B101C]'
                               : isEquipped
@@ -3332,16 +3529,24 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                               : 'border border-[#1C2C44] bg-[#0B101C] hover:border-[#2882AF]'
                           }`}
                         >
+                          {demoLocked && (
+                            <span
+                              style={{ fontFamily: '"DotGothic16", monospace' }}
+                              className="absolute top-[2px] left-1/2 -translate-x-1/2 whitespace-nowrap bg-[#2D0E19]/95 px-[2px] text-[6px] leading-[8px] tracking-[0.02em] text-[#FF9CB0]"
+                            >
+                              [FULL ONLY]
+                            </span>
+                          )}
                           <MiniShipIcon
                             skin={sk}
                             customization={store.skinCustomizations?.[sk.id]}
-                            className="h-[34px] w-[36px]"
-                            showThrust
+                            className={`h-[34px] w-[36px] ${demoLocked ? 'grayscale opacity-70' : ''}`}
+                            showThrust={!demoLocked}
                           />
                           <div className="w-full overflow-hidden flex justify-center">
                             <PixelBitmapText
                               text={trimName(sk.name, 7)}
-                              color={isSelected ? '#FFF564' : '#AFC3DC'}
+                              color={demoLocked ? '#998290' : isSelected ? '#FFF564' : '#AFC3DC'}
                               scale={1.05}
                               letterGap={1}
                             />
@@ -3386,7 +3591,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                 </div>
 
                 {/* Right Active Showcase Bay (214x290) */}
-                <div className="relative flex h-[290px] w-[214px] flex-col items-center justify-between border border-[#2882AF] bg-[#080B14] px-[12px] py-[10px]">
+                <div className="relative flex h-[286px] w-[212px] flex-col items-center justify-between border border-[#1C2A41] bg-[#090D16] px-[12px] py-[10px]">
                   <CornerBrackets color={selSkin.tribute ? '#FFD741' : '#46EBFF'} />
 
                   <div className="flex w-full items-center justify-between gap-1">
@@ -3671,37 +3876,48 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => buyOrEquipSkin(selSkin)}
-                    className={`flex h-[34px] w-[186px] cursor-pointer items-center justify-center border ${
-                      isSelEq
-                        ? 'border-[#46F0DC] bg-[#12343E]'
+                    className={`flex h-[34px] w-[186px] items-center justify-center border ${
+                      DEMO_MODE && selSkin.id !== DEMO_STARTER_SHIP_ID
+                        ? 'cursor-not-allowed border-[#FF6B8A]/80 bg-[#250E16]'
+                        : isSelEq
+                        ? 'cursor-pointer border-[#46F0DC] bg-[#12343E]'
                         : isSelOwned
-                        ? 'border-[#50F582] bg-[#12382A] hover:bg-[#194A38]'
-                        : 'border-[#FFD741] bg-[#101A2C] hover:bg-[#192842]'
+                        ? 'cursor-pointer border-[#50F582] bg-[#12382A] hover:bg-[#194A38]'
+                        : 'cursor-pointer border-[#FFD741] bg-[#101A2C] hover:bg-[#192842]'
                     }`}
                   >
-                    <PixelBitmapText
-                      text={
-                        isSelEq
-                          ? 'EQUIPPED'
-                          : isSelOwned
-                          ? 'EQUIP [ENTER]'
-                          : selSkin.weeklyExclusive
-                          ? 'WEEKLY DROP'
-                          : `UNLOCK ${selSkin.price} CR`
-                      }
-                      color={isSelEq ? '#82FFEB' : isSelOwned ? '#78FFAA' : '#FFEB5F'}
-                      scale={1.5}
-                      letterGap={1}
-                    />
+                    {DEMO_MODE && selSkin.id !== DEMO_STARTER_SHIP_ID ? (
+                      <span
+                        style={{ fontFamily: '"DotGothic16", monospace' }}
+                        className="text-[10px] font-bold tracking-[0.06em] text-[#FF9CB0]"
+                      >
+                        [FULL VERSION ONLY]
+                      </span>
+                    ) : (
+                      <PixelBitmapText
+                        text={
+                          isSelEq
+                            ? 'EQUIPPED'
+                            : isSelOwned
+                            ? 'EQUIP [ENTER]'
+                            : selSkin.weeklyExclusive
+                            ? 'WEEKLY DROP'
+                            : `UNLOCK ${selSkin.price} CR`
+                        }
+                        color={isSelEq ? '#82FFEB' : isSelOwned ? '#78FFAA' : '#FFEB5F'}
+                        scale={1.5}
+                        letterGap={1}
+                      />
+                    )}
                   </button>
                 </div>
               </div>
 
-              <div className="mt-auto flex w-full items-center justify-between pb-[12px]">
+              <div className="mt-auto flex w-full items-center justify-between pb-[10px] pt-[6px]">
                 <PixelBitmapText
                   text="[CLICK / WASD] SELECT   [Q/E] PAGE"
                   color="#788CA5"
-                  scale={1.55}
+                  scale={1.5}
                   letterGap={1}
                 />
                 <button
@@ -3712,7 +3928,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                   }}
                   className="cursor-pointer bg-[#0E1626] px-2 py-1 hover:bg-[#172640]"
                 >
-                  <PixelBitmapText text="[X] BACK" color="#8CC3E1" scale={1.55} letterGap={1} />
+                  <PixelBitmapText text="[X] BACK" color="#8CC3E1" scale={1.5} letterGap={1} />
                 </button>
               </div>
             </div>
@@ -3720,48 +3936,73 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
 
           {/* 6B. BESTIARY ARCHIVE & BOSS PRACTICE TAB */}
           {tab === 'ARCHIVE' && (
-            <div className="relative flex h-[372px] flex-col px-[14px] pt-[8px]">
+            <div className="relative flex h-[372px] flex-col px-[18px] pt-[10px]">
+              <div className="mb-[8px] flex items-center justify-between">
+                <PixelBitmapText
+                  text={
+                    bestiaryFilter === 'BOSSES'
+                      ? `BOSSES: ${bossesDiscovered}/${BOSS_ROSTER.length}`
+                      : `ENEMIES: ${enemiesDiscovered}/${ENEMY_VARIANTS.length}`
+                  }
+                  color="#91B4D2"
+                  scale={1.45}
+                  letterGap={1}
+                />
+                <span
+                  style={{ fontFamily: '"DotGothic16", monospace' }}
+                  className="text-[10px] tracking-[0.08em] text-[#FFD741]"
+                >
+                  {bestiaryFilter === 'BOSSES' ? 'SECTOR DREADNOUGHT CODEX' : 'HOSTILE CRAFT DATABASE'}
+                </span>
+              </div>
+
               {/* Top Filter Strip */}
-              <div className="mb-[6px] flex items-center justify-between gap-2">
-                <div className="flex flex-1 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playTone(440, 660, 0.04, 0.025, 'triangle');
-                      setBestiaryFilter('BOSSES');
-                      setSub(0);
-                    }}
-                    className={`flex h-[24px] flex-1 cursor-pointer items-center justify-center border text-[10px] ${
-                      bestiaryFilter === 'BOSSES'
-                        ? 'border-[#FFD741] bg-[#241B08] text-[#FFD741]'
-                        : 'border-[#1C2C44] bg-[#0A0E18] text-slate-400 hover:border-[#2882AF]'
-                    }`}
-                    style={{ fontFamily: '"DotGothic16", monospace' }}
-                  >
-                    BOSSES ({bossesDiscovered}/{BOSS_ROSTER.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playTone(440, 660, 0.04, 0.025, 'triangle');
-                      setBestiaryFilter('ENEMIES');
-                      setSub(0);
-                    }}
-                    className={`flex h-[24px] flex-1 cursor-pointer items-center justify-center border text-[10px] ${
-                      bestiaryFilter === 'ENEMIES'
-                        ? 'border-[#46EBFF] bg-[#10283E] text-[#46EBFF]'
-                        : 'border-[#1C2C44] bg-[#0A0E18] text-slate-400 hover:border-[#2882AF]'
-                    }`}
-                    style={{ fontFamily: '"DotGothic16", monospace' }}
-                  >
-                    ENEMIES ({enemiesDiscovered}/{ENEMY_VARIANTS.length})
-                  </button>
-                </div>
+              <div className="mb-[8px] flex items-center gap-[8px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTone(440, 660, 0.04, 0.025, 'triangle');
+                    setBestiaryFilter('BOSSES');
+                    setSub(0);
+                  }}
+                  className={`flex h-[26px] flex-1 cursor-pointer items-center justify-center ${
+                    bestiaryFilter === 'BOSSES'
+                      ? 'border-[1.5px] border-[#46EBFF] bg-[#10283E]'
+                      : 'border border-[#1C2C44] bg-[#0A0E18] hover:border-[#2882AF]'
+                  }`}
+                >
+                  <PixelBitmapText
+                    text={`BOSSES ${bossesDiscovered}/${BOSS_ROSTER.length}`}
+                    color={bestiaryFilter === 'BOSSES' ? '#FFF56E' : '#8296AF'}
+                    scale={1.35}
+                    letterGap={1}
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTone(440, 660, 0.04, 0.025, 'triangle');
+                    setBestiaryFilter('ENEMIES');
+                    setSub(0);
+                  }}
+                  className={`flex h-[26px] flex-1 cursor-pointer items-center justify-center ${
+                    bestiaryFilter === 'ENEMIES'
+                      ? 'border-[1.5px] border-[#46EBFF] bg-[#10283E]'
+                      : 'border border-[#1C2C44] bg-[#0A0E18] hover:border-[#2882AF]'
+                  }`}
+                >
+                  <PixelBitmapText
+                    text={`ENEMIES ${enemiesDiscovered}/${ENEMY_VARIANTS.length}`}
+                    color={bestiaryFilter === 'ENEMIES' ? '#FFF56E' : '#8296AF'}
+                    scale={1.35}
+                    letterGap={1}
+                  />
+                </button>
               </div>
 
               <div className="flex gap-[8px]">
-                {/* Left 4x2 Paginated Matrix (280x274) */}
-                <div className="relative flex h-[274px] w-[280px] flex-col justify-between border border-[#1E3C5A] bg-[#080B14] p-[8px]">
+                {/* Left 4x2 Paginated Matrix (280x256) */}
+                <div className="relative flex h-[256px] w-[280px] flex-col justify-between border border-[#1C2A41] bg-[#090D16] p-[8px]">
                   <div className="grid grid-cols-4 gap-x-[7px] gap-y-[8px]">
                     {bestiaryFilter === 'BOSSES'
                       ? pageArchiveBosses.map((b, idx) => {
@@ -3880,7 +4121,7 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                 </div>
 
                 {/* Right Bestiary Inspection Bay (214x274) */}
-                <div className="relative flex h-[274px] w-[214px] flex-col items-center justify-between border border-[#2882AF] bg-[#080B14] px-[10px] py-[10px]">
+                <div className="relative flex h-[256px] w-[212px] flex-col items-center justify-between border border-[#1C2A41] bg-[#090D16] px-[10px] py-[8px]">
                   <CornerBrackets color={bestiaryFilter === 'BOSSES' ? selArchiveBoss.threatColor : selArchiveEnemy.bulletColor} />
 
                   {bestiaryFilter === 'BOSSES' ? (
@@ -3932,17 +4173,35 @@ export const MainHubScreen: React.FC<MainHubScreenProps> = ({
                       <button
                         type="button"
                         onClick={() => {
+                          if (DEMO_MODE) {
+                            soundEngine.playError();
+                            showFlash('[FULL VERSION ONLY]');
+                            return;
+                          }
                           playTone(620, 1240, 0.09, 0.045, 'triangle');
                           onPlaySingleplayer(store, 'boss-practice', selArchiveBoss.id);
                         }}
-                        className="flex h-[32px] w-[186px] cursor-pointer items-center justify-center border border-[#FFD741] bg-[#241B08] hover:bg-[#3A2B0C]"
+                        className={`flex h-[32px] w-[186px] items-center justify-center border ${
+                          DEMO_MODE
+                            ? 'cursor-not-allowed border-[#FF6B8A]/80 bg-[#250E16]'
+                            : 'cursor-pointer border-[#FFD741] bg-[#241B08] hover:bg-[#3A2B0C]'
+                        }`}
                       >
-                        <PixelBitmapText
-                          text="PRACTICE BOSS [ENTER]"
-                          color="#FFD741"
-                          scale={1.3}
-                          letterGap={1}
-                        />
+                        {DEMO_MODE ? (
+                          <span
+                            style={{ fontFamily: '"DotGothic16", monospace' }}
+                            className="text-[10px] font-bold tracking-[0.06em] text-[#FF9CB0]"
+                          >
+                            [FULL VERSION ONLY]
+                          </span>
+                        ) : (
+                          <PixelBitmapText
+                            text="PRACTICE BOSS [ENTER]"
+                            color="#FFD741"
+                            scale={1.3}
+                            letterGap={1}
+                          />
+                        )}
                       </button>
                     </>
                   ) : (
